@@ -1,0 +1,1111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>burnercard | Disposable Card Workspace</title>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --forest: #162a22;
+        --forest-deep: #11221b;
+        --forest-soft: #1f392f;
+        --mint: #dfede5;
+        --mint-soft: #eef5f1;
+        --mint-bright: #a5d1ba;
+        --pine: #1f6f5b;
+        --alabaster: #f9f9f6;
+        --ink: #101d18;
+        --muted: #5d6c65;
+        --line: #e3e7e2;
+        --danger: #a1363b;
+        --danger-bg: #fcf0f0;
+      }
+
+      * { box-sizing: border-box; }
+      ::selection { background: var(--mint-bright); color: var(--forest-deep); }
+      :focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+
+      body {
+        margin: 0;
+        font-family: "Inter", system-ui, -apple-system, sans-serif;
+        background: var(--alabaster);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+
+      /* Topbar */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: rgba(22, 42, 34, 0.96);
+        backdrop-filter: blur(12px);
+        color: #fff;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .topbar-inner {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: #fff;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 17px;
+        letter-spacing: -0.02em;
+      }
+
+      .mode-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: rgba(165, 209, 186, 0.14);
+        border: 1px solid rgba(165, 209, 186, 0.28);
+        color: var(--mint-bright);
+      }
+
+      .live-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--mint-bright);
+        animation: pulse 2.2s ease-in-out infinite;
+      }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.55; transform: scale(0.9); }
+      }
+
+      .nav-back {
+        color: rgba(255, 255, 255, 0.78);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 500;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        transition: background 0.16s ease, color 0.16s ease;
+      }
+
+      .nav-back:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+      }
+
+      /* Container */
+      .page {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 28px 24px 72px;
+      }
+
+      /* Summary Strip */
+      .kpi-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+
+      .kpi {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 18px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      .kpi:hover {
+        border-color: #cfe0d6;
+        box-shadow: 0 12px 28px rgba(16, 29, 24, 0.05);
+      }
+
+      .kpi-label {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .kpi-value {
+        font-size: 26px;
+        font-weight: 500;
+        letter-spacing: -0.03em;
+        margin-top: 4px;
+        color: var(--ink);
+      }
+
+      .kpi-tag {
+        font-size: 11px;
+        font-weight: 500;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: var(--mint-soft);
+        color: var(--pine);
+        white-space: nowrap;
+      }
+
+      /* Main Grid */
+      .wrap {
+        display: grid;
+        grid-template-columns: 368px 1fr;
+        gap: 22px;
+        align-items: start;
+      }
+
+      .panel {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 24px;
+        box-shadow: 0 6px 24px rgba(16, 29, 24, 0.025);
+      }
+
+      .eyebrow {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--pine);
+        margin-bottom: 6px;
+      }
+
+      h2 {
+        margin: 0 0 6px;
+        font-size: 19px;
+        letter-spacing: -0.02em;
+        font-weight: 600;
+      }
+
+      .sub {
+        margin: 0 0 18px;
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      /* Presets */
+      .presets {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+
+      .preset-btn {
+        border: 1px solid var(--line);
+        background: var(--alabaster);
+        border-radius: 14px;
+        padding: 11px 8px;
+        text-align: center;
+        cursor: pointer;
+        font-size: 11.5px;
+        font-weight: 500;
+        color: var(--muted);
+        transition: all 0.16s ease;
+      }
+
+      .preset-btn strong {
+        display: block;
+        font-size: 14px;
+        color: var(--ink);
+        margin-bottom: 2px;
+      }
+
+      .preset-btn:hover,
+      .preset-btn.selected {
+        border-color: var(--pine);
+        background: var(--mint);
+        color: var(--forest-deep);
+      }
+
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+        margin: 12px 0 6px;
+      }
+
+      input {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 11px 13px;
+        font-size: 14px;
+        font-family: inherit;
+        color: var(--ink);
+        background: #fff;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+
+      input:focus {
+        outline: none;
+        border-color: var(--pine);
+        box-shadow: 0 0 0 3px rgba(31, 111, 91, 0.12);
+      }
+
+      /* Buttons */
+      .btn {
+        width: 100%;
+        border: none;
+        border-radius: 999px;
+        padding: 12px 18px;
+        font-size: 13.5px;
+        font-weight: 500;
+        font-family: inherit;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        transition: transform 0.14s ease, background 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+      }
+
+      .btn:hover:not(:disabled) { transform: translateY(-1px); }
+      .btn:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
+      .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+      .btn-primary {
+        background: var(--forest);
+        color: #fff;
+        margin-top: 16px;
+        box-shadow: 0 10px 22px rgba(22, 42, 34, 0.16);
+      }
+
+      .btn-primary:hover:not(:disabled) { background: var(--forest-soft); }
+
+      .btn-mint {
+        background: var(--mint);
+        color: var(--forest-deep);
+        border: 1px solid #b9d7c6;
+      }
+
+      .btn-mint.ready {
+        background: var(--pine);
+        color: #fff;
+        border-color: var(--pine);
+        box-shadow: 0 8px 20px rgba(31, 111, 91, 0.24);
+      }
+
+      .btn-outline {
+        background: #fff;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+
+      .btn-outline:hover:not(:disabled) {
+        background: var(--alabaster);
+        border-color: #c8d6ce;
+      }
+
+      .btn-danger {
+        background: var(--danger-bg);
+        color: var(--danger);
+        border: 1px solid #ecc9cb;
+      }
+
+      .btn-danger.highlight {
+        background: var(--danger);
+        color: #fff;
+        border-color: var(--danger);
+      }
+
+      /* Card Switcher */
+      .card-list {
+        display: grid;
+        gap: 8px;
+        max-height: 290px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+
+      .card-item {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        background: #fff;
+        transition: all 0.16s ease;
+      }
+
+      .card-item:hover {
+        border-color: #b7d0c2;
+        background: var(--alabaster);
+      }
+
+      .card-item.active {
+        border-color: var(--forest);
+        background: var(--mint-soft);
+        box-shadow: inset 0 0 0 1px var(--forest);
+      }
+
+      .badge {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .b-active { background: #dff2e8; color: var(--pine); }
+      .b-frozen { background: var(--danger-bg); color: var(--danger); }
+      .b-recovered { background: #edf0ec; color: var(--muted); }
+
+      /* Main Virtual Card Stage */
+      .stage {
+        background:
+          radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.55), transparent 46%),
+          var(--mint);
+        border: 1px solid #d1e3d9;
+        border-radius: 24px;
+        padding: 26px;
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 26px;
+        align-items: center;
+      }
+
+      .virtual-card {
+        position: relative;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 86% 14%, rgba(165, 209, 186, 0.24), transparent 48%),
+          linear-gradient(145deg, #1b382d 0%, #0d1d17 100%);
+        color: #fff;
+        border-radius: 20px;
+        padding: 22px 24px;
+        min-height: 214px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.16),
+          0 24px 48px rgba(16, 29, 24, 0.24);
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+      }
+
+      .virtual-card:hover {
+        transform: translateY(-3px);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.18),
+          0 30px 56px rgba(16, 29, 24, 0.28);
+      }
+
+      .virtual-card.frozen {
+        background:
+          radial-gradient(circle at 86% 14%, rgba(255, 255, 255, 0.08), transparent 48%),
+          linear-gradient(145deg, #2b3331 0%, #141918 100%);
+      }
+
+      .vc-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .vc-mini-btn {
+        background: rgba(255, 255, 255, 0.12);
+        color: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 999px;
+        padding: 4px 11px;
+        font-size: 11px;
+        font-family: inherit;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+
+      .vc-mini-btn:hover { background: rgba(255, 255, 255, 0.22); }
+
+      .vc-number-line {
+        font-size: 19px;
+        letter-spacing: 0.07em;
+        margin: 6px 0 4px;
+      }
+
+      .vc-chip-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      /* Step tracker */
+      .steps-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin-top: 16px;
+      }
+
+      .step-pill {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+        text-align: center;
+        padding: 6px 4px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.55);
+        color: #51665d;
+        border: 1px solid rgba(22, 42, 34, 0.08);
+      }
+
+      .step-pill.done {
+        background: #fff;
+        color: var(--pine);
+        border-color: #b7d7c5;
+        font-weight: 500;
+      }
+
+      /* Action Panel */
+      .charge-row {
+        display: grid;
+        grid-template-columns: 1fr 140px;
+        gap: 10px;
+      }
+
+      .actions-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      .notice {
+        margin-top: 14px;
+        border-radius: 14px;
+        padding: 12px 14px;
+        font-size: 13px;
+        line-height: 1.45;
+        border: 1px solid var(--line);
+        background: var(--alabaster);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .notice.ok {
+        background: #e7f4ec;
+        border-color: #c2e0ce;
+        color: #164e3d;
+      }
+
+      .notice.err {
+        background: var(--danger-bg);
+        border-color: #ecc9cb;
+        color: var(--danger);
+      }
+
+      /* Activity Feed */
+      .feed-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 13px 0;
+        border-bottom: 1px solid #edf0ec;
+        font-size: 13.5px;
+      }
+
+      .feed-row:last-child { border-bottom: none; }
+
+      .feed-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .feed-ic {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        font-weight: 600;
+        flex-shrink: 0;
+      }
+
+      .ic-ok { background: var(--mint); color: var(--pine); }
+      .ic-err { background: var(--danger-bg); color: var(--danger); }
+      .ic-neu { background: #eef1ed; color: var(--forest); }
+
+      @media (max-width: 960px) {
+        .wrap, .stage, .kpi-row { grid-template-columns: 1fr; }
+      }
+
+      @media (max-width: 560px) {
+        .page { padding: 18px 14px 56px; }
+        .actions-grid, .charge-row { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="/" class="brand">
+          <img src="/logo.svg" alt="burnercard" width="26" height="26" />
+          <span>burnercard</span>
+        </a>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="mode-pill">
+            <span class="live-dot"></span>
+            <span id="modePill">Checking provider...</span>
+          </span>
+          <a href="/" class="nav-back">← Overview</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="page">
+      <!-- Live KPI Summary -->
+      <section class="kpi-row" aria-label="Workspace totals">
+        <div class="kpi">
+          <div>
+            <div class="kpi-label">Active Limit</div>
+            <div class="kpi-value" id="kpiActive">$25.00</div>
+          </div>
+          <span class="kpi-tag" id="kpiCardsCount">1 card</span>
+        </div>
+        <div class="kpi">
+          <div>
+            <div class="kpi-label">Protected Spend</div>
+            <div class="kpi-value" id="kpiSpent">$0.00</div>
+          </div>
+          <span class="kpi-tag">Single-use</span>
+        </div>
+        <div class="kpi">
+          <div>
+            <div class="kpi-label">USDC Recovered</div>
+            <div class="kpi-value" id="kpiRecovered">$0.00</div>
+          </div>
+          <span class="kpi-tag">Solana</span>
+        </div>
+      </section>
+
+      <div class="wrap">
+        <!-- Left: Issue + Card Switcher -->
+        <section class="panel">
+          <div class="eyebrow">Step 1 · Issue</div>
+          <h2>New disposable card</h2>
+          <p class="sub">Set an exact USDC cap. Freezes automatically after one settled payment.</p>
+
+          <div class="presets">
+            <button class="preset-btn" type="button" data-preset="1" onclick="quickPreset('Free Trial', 1, this)">
+              <strong>$1.00</strong>Free Trial
+            </button>
+            <button class="preset-btn selected" type="button" data-preset="25" onclick="quickPreset('One-Time Checkout', 25, this)">
+              <strong>$25.00</strong>Checkout
+            </button>
+            <button class="preset-btn" type="button" data-preset="120" onclick="quickPreset('Travel Hold', 120, this)">
+              <strong>$120.00</strong>Travel
+            </button>
+          </div>
+
+          <label for="cardLabel">Merchant or purpose</label>
+          <input id="cardLabel" type="text" value="One-Time Checkout" placeholder="e.g. StreamPlus Trial" />
+
+          <label for="cardLimit">Exact limit (USD / USDC)</label>
+          <input id="cardLimit" type="number" min="0.50" step="0.01" value="25.00" />
+
+          <button class="btn btn-primary" type="button" onclick="createCard()">+ Issue single-use card</button>
+
+          <div style="margin-top:24px;padding-top:18px;border-top:1px solid var(--line)">
+            <div class="mono" style="font-size:10px;letter-spacing:0.08em;color:var(--muted);text-transform:uppercase;margin-bottom:10px">
+              Your cards (<span id="cardCount">0</span>)
+            </div>
+            <div id="cardList" class="card-list"></div>
+          </div>
+        </section>
+
+        <!-- Right: Card Stage + Actions + Log -->
+        <div style="display:grid;gap:20px">
+          <section class="stage">
+            <div id="virtualCard" class="virtual-card">
+              <div class="vc-row">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <img src="/logo.svg" alt="" width="20" height="20" />
+                  <span style="font-weight:600;font-size:14px">burnercard</span>
+                </div>
+                <span id="vcStatus" class="badge b-active">ACTIVE</span>
+              </div>
+
+              <div>
+                <div class="vc-chip-row">
+                  <svg width="32" height="24" viewBox="0 0 32 24" aria-hidden="true">
+                    <rect x="1" y="1" width="30" height="22" rx="4" fill="#d9c89f" fill-opacity="0.88" stroke="rgba(255,255,255,0.4)" />
+                    <path d="M11 1v22M21 1v22M1 9h10M21 9h10M1 15h10M21 15h10" stroke="rgba(22,42,34,0.35)" stroke-width="1" />
+                  </svg>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M8.5 16.5a6.5 6.5 0 0 0 0-9" />
+                    <path d="M12.5 19a10.5 10.5 0 0 0 0-14" />
+                    <path d="M5 14a3.5 3.5 0 0 0 0-4" />
+                  </svg>
+                </div>
+                <div id="vcLabel" style="font-size:12.5px;opacity:0.76">One-Time Checkout</div>
+                <div id="vcNumber" class="mono vc-number-line">•••• •••• •••• 4829</div>
+              </div>
+
+              <div class="vc-row" style="font-size:12px">
+                <span style="opacity:0.82">EXP 12/29</span>
+                <span id="vcCvv" class="mono" style="opacity:0.9">CVV •••</span>
+                <div style="display:flex;gap:6px">
+                  <button type="button" class="vc-mini-btn" id="copyBtn" onclick="copyCardNumber()">Copy</button>
+                  <button type="button" class="vc-mini-btn" id="cvvBtn" onclick="toggleCvv()">Reveal</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="mono" style="font-size:10px;letter-spacing:0.08em;color:#41564d;text-transform:uppercase">Remaining Limit</div>
+              <div id="remainingText" style="font-size:40px;font-weight:500;letter-spacing:-0.03em;margin:6px 0 6px;color:var(--forest-deep)">
+                $25.00
+              </div>
+              <div id="capMeta" style="font-size:13px;color:#3d534a;margin-bottom:14px">
+                $0.00 spent of $25.00 · 0/1 charge used
+              </div>
+              <div style="height:8px;border-radius:999px;background:rgba(255,255,255,0.72);overflow:hidden">
+                <div id="limitBar" style="width:0%;height:100%;background:var(--pine);border-radius:999px;transition:width 0.3s ease"></div>
+              </div>
+              <div id="freezeNote" style="margin-top:12px;font-size:12.5px;line-height:1.45;color:#2f493e">
+                Auto-freeze armed: locks immediately after the first settled charge.
+              </div>
+              <div class="steps-row" aria-label="Card lifecycle">
+                <div class="step-pill done" id="st1">1. Funded</div>
+                <div class="step-pill" id="st2">2. Paid once</div>
+                <div class="step-pill" id="st3">3. Recovered</div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="eyebrow">Step 2 · Controls</div>
+            <h2>Charge, freeze &amp; recover</h2>
+            <p class="sub">
+              Verify exact-cap checks, automatic webhook freeze after charge #1, renewal blocking, and USDC recovery.
+            </p>
+
+            <div class="charge-row">
+              <input id="merchantInput" type="text" value="Cloudspace Pro" placeholder="Merchant name" />
+              <input id="chargeInput" type="number" min="0.01" step="0.01" value="18.40" />
+            </div>
+
+            <div class="actions-grid">
+              <button class="btn btn-primary" id="btnCharge" style="margin-top:0" type="button" onclick="submitCharge()">
+                Charge card (webhook)
+              </button>
+              <button class="btn btn-danger" id="btnRenewal" type="button" onclick="tryRenewal()">
+                Try 2nd renewal ($9.99)
+              </button>
+              <button class="btn btn-outline" id="btnFreeze" type="button" onclick="manualFreeze()">
+                Freeze manually
+              </button>
+              <button class="btn btn-mint" id="btnRecover" type="button" onclick="recoverBalance()">
+                Recover unused USDC
+              </button>
+            </div>
+
+            <div id="noticeBox" class="notice" style="display:none"></div>
+          </section>
+
+          <section class="panel">
+            <div class="eyebrow">Timeline</div>
+            <h2>Activity &amp; webhook log</h2>
+            <p class="sub" style="margin-bottom:8px">Chronological events for the selected card.</p>
+            <div id="eventFeed"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const state = {
+        cards: [],
+        selectedId: null,
+        showCvv: false
+      };
+
+      const usd = (cents) => "$" + (cents / 100).toFixed(2);
+      const randDigits = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join("");
+
+      function makeCard(label, limitUsd) {
+        const cents = Math.round(Number(limitUsd) * 100);
+        const last4 = randDigits(4);
+        const now = new Date();
+        return {
+          id: "bc_" + Math.random().toString(16).slice(2, 10),
+          label: label.trim() || "Single-use card",
+          last4,
+          fullNumber: "4532 " + randDigits(4) + " " + randDigits(4) + " " + last4,
+          cvv: randDigits(3),
+          limitCents: cents,
+          spentCents: 0,
+          remainingCents: cents,
+          recoveredCents: 0,
+          chargeCount: 0,
+          status: "ACTIVE",
+          freezeReason: null,
+          events: [
+            {
+              type: "card.issued",
+              merchant: "BurnerCard Vault",
+              amountText: usd(cents),
+              note: "Funded exact single-use limit",
+              kind: "neu",
+              icon: "+",
+              at: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+            }
+          ]
+        };
+      }
+
+      function selectedCard() {
+        return state.cards.find((c) => c.id === state.selectedId) || state.cards[0];
+      }
+
+      function showNotice(msg, kind = "ok") {
+        const el = document.getElementById("noticeBox");
+        el.style.display = "flex";
+        el.className = "notice " + kind;
+        el.textContent = (kind === "ok" ? "✓ " : "× ") + msg;
+      }
+
+      function quickPreset(label, amount, btn) {
+        document.getElementById("cardLabel").value = label;
+        document.getElementById("cardLimit").value = amount.toFixed(2);
+        document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("selected"));
+        if (btn) btn.classList.add("selected");
+      }
+
+      function createCard() {
+        const label = document.getElementById("cardLabel").value;
+        const limit = Number(document.getElementById("cardLimit").value);
+        if (!Number.isFinite(limit) || limit < 0.5) {
+          showNotice("Enter a valid limit of at least $0.50.", "err");
+          return;
+        }
+        const card = makeCard(label, limit);
+        state.cards.unshift(card);
+        state.selectedId = card.id;
+        state.showCvv = false;
+        showNotice("Issued " + card.label + " (•••• " + card.last4 + ") with exact cap " + usd(card.limitCents) + ".", "ok");
+        render();
+      }
+
+      function selectCard(id) {
+        state.selectedId = id;
+        state.showCvv = false;
+        render();
+      }
+
+      function toggleCvv() {
+        state.showCvv = !state.showCvv;
+        render();
+      }
+
+      function copyCardNumber() {
+        const card = selectedCard();
+        if (!card) return;
+        const btn = document.getElementById("copyBtn");
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(card.fullNumber.replace(/\s+/g, "")).catch(() => {});
+        }
+        btn.textContent = "Copied";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+      }
+
+      async function pingWebhook(card, merchant, amountUsd, eventType) {
+        try {
+          await fetch("/api/webhooks/vibed", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ eventType, cardId: card.id, merchant, amountUsd })
+          });
+        } catch {
+          // Safe local fallback
+        }
+      }
+
+      function nowLabel() {
+        return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      }
+
+      async function runCharge(merchant, amountUsd) {
+        const card = selectedCard();
+        if (!card) return;
+        const cents = Math.round(Number(amountUsd) * 100);
+        const t = nowLabel();
+
+        if (card.status !== "ACTIVE") {
+          card.events.unshift({
+            type: "card.charge.declined",
+            merchant,
+            amountText: "Declined",
+            note: "Blocked because card is " + card.status.toLowerCase(),
+            kind: "err",
+            icon: "×",
+            at: t
+          });
+          showNotice("Declined " + merchant + " (" + usd(cents) + "): card is already " + card.status + ".", "err");
+          render();
+          return;
+        }
+
+        if (cents > card.remainingCents) {
+          card.events.unshift({
+            type: "card.charge.declined",
+            merchant,
+            amountText: "Declined",
+            note: "Exceeds " + usd(card.remainingCents) + " exact cap",
+            kind: "err",
+            icon: "×",
+            at: t
+          });
+          showNotice("Declined " + merchant + " (" + usd(cents) + "): exceeds exact cap " + usd(card.remainingCents) + ".", "err");
+          render();
+          return;
+        }
+
+        card.spentCents += cents;
+        card.remainingCents = card.limitCents - card.spentCents;
+        card.chargeCount = 1;
+        card.status = "FROZEN";
+        card.freezeReason = "Auto-frozen after 1 payment";
+        card.events.unshift(
+          {
+            type: "card.frozen",
+            merchant: "Auto-Freeze Webhook",
+            amountText: "Frozen",
+            note: "Single-use limit reached; renewals blocked",
+            kind: "neu",
+            icon: "■",
+            at: t
+          },
+          {
+            type: "card.charge.settled",
+            merchant,
+            amountText: "-" + usd(cents),
+            note: "Settled inside " + usd(card.limitCents) + " cap",
+            kind: "ok",
+            icon: "✓",
+            at: t
+          }
+        );
+
+        await pingWebhook(card, merchant, amountUsd, "card.charge.settled");
+        showNotice("Approved " + usd(cents) + " at " + merchant + ". Card auto-frozen immediately.", "ok");
+        render();
+      }
+
+      function submitCharge() {
+        const merchant = document.getElementById("merchantInput").value.trim() || "Merchant";
+        const amount = Number(document.getElementById("chargeInput").value);
+        if (!Number.isFinite(amount) || amount <= 0) {
+          showNotice("Enter a valid charge amount.", "err");
+          return;
+        }
+        void runCharge(merchant, amount);
+      }
+
+      function tryRenewal() {
+        void runCharge("Auto-Renewal Billing", 9.99);
+      }
+
+      function manualFreeze() {
+        const card = selectedCard();
+        if (!card || card.status !== "ACTIVE") {
+          showNotice("Selected card is already frozen or recovered.", "err");
+          return;
+        }
+        card.status = "FROZEN";
+        card.freezeReason = "Frozen manually";
+        card.events.unshift({
+          type: "card.frozen",
+          merchant: "Owner Action",
+          amountText: "Frozen",
+          note: "Manual freeze applied",
+          kind: "neu",
+          icon: "■",
+          at: nowLabel()
+        });
+        showNotice("Card •••• " + card.last4 + " frozen manually.", "ok");
+        render();
+      }
+
+      function recoverBalance() {
+        const card = selectedCard();
+        if (!card) return;
+        if (card.status === "ACTIVE") {
+          showNotice("Freeze the card first before recovering unused USDC.", "err");
+          return;
+        }
+        if (card.remainingCents <= 0) {
+          showNotice("No unused USDC remaining on this card.", "err");
+          return;
+        }
+        const rec = card.remainingCents;
+        card.remainingCents = 0;
+        card.recoveredCents += rec;
+        card.status = "RECOVERED";
+        card.events.unshift({
+          type: "usdc.recovered",
+          merchant: "Solana Wallet",
+          amountText: "+" + usd(rec),
+          note: "Unused USDC returned",
+          kind: "ok",
+          icon: "↺",
+          at: nowLabel()
+        });
+        showNotice("Recovered " + usd(rec) + " unused USDC back to your wallet.", "ok");
+        render();
+      }
+
+      function render() {
+        const card = selectedCard();
+        document.getElementById("cardCount").textContent = String(state.cards.length);
+
+        // Totals KPI
+        const activeLimit = state.cards.filter((c) => c.status === "ACTIVE").reduce((s, c) => s + c.remainingCents, 0);
+        const totalSpent = state.cards.reduce((s, c) => s + c.spentCents, 0);
+        const totalRec = state.cards.reduce((s, c) => s + c.recoveredCents, 0);
+        document.getElementById("kpiActive").textContent = usd(activeLimit);
+        document.getElementById("kpiSpent").textContent = usd(totalSpent);
+        document.getElementById("kpiRecovered").textContent = usd(totalRec);
+        document.getElementById("kpiCardsCount").textContent = state.cards.length === 1 ? "1 card" : state.cards.length + " cards";
+
+        // List
+        document.getElementById("cardList").innerHTML = state.cards
+          .map((c) => {
+            const cls = c.status === "ACTIVE" ? "b-active" : c.status === "FROZEN" ? "b-frozen" : "b-recovered";
+            return (
+              '<div class="card-item ' + (c.id === card.id ? "active" : "") + '" onclick="selectCard(\'' + c.id + '\')">' +
+              '<div>' +
+              '<div style="font-size:13px;font-weight:600">' + c.label + '</div>' +
+              '<div class="mono" style="font-size:11px;color:#5d6c65;margin-top:2px">•••• ' + c.last4 + " · " + usd(c.limitCents) + '</div>' +
+              '</div>' +
+              '<span class="badge ' + cls + '">' + c.status + '</span>' +
+              '</div>'
+            );
+          })
+          .join("");
+
+        // Stage
+        const vc = document.getElementById("virtualCard");
+        vc.className = "virtual-card" + (card.status === "ACTIVE" ? "" : " frozen");
+        const stBadge = document.getElementById("vcStatus");
+        stBadge.textContent = card.status;
+        stBadge.className = "badge " + (card.status === "ACTIVE" ? "b-active" : card.status === "FROZEN" ? "b-frozen" : "b-recovered");
+
+        document.getElementById("vcLabel").textContent = card.label;
+        document.getElementById("vcNumber").textContent = state.showCvv ? card.fullNumber : "•••• •••• •••• " + card.last4;
+        document.getElementById("vcCvv").textContent = "CVV " + (state.showCvv ? card.cvv : "•••");
+        document.getElementById("cvvBtn").textContent = state.showCvv ? "Hide" : "Reveal";
+
+        document.getElementById("remainingText").textContent = usd(card.remainingCents);
+        document.getElementById("capMeta").textContent =
+          usd(card.spentCents) + " spent of " + usd(card.limitCents) + " · " + card.chargeCount + "/1 charge used";
+        const pct = Math.min(100, Math.round((card.spentCents / card.limitCents) * 100));
+        document.getElementById("limitBar").style.width = pct + "%";
+
+        document.getElementById("freezeNote").textContent =
+          card.status === "ACTIVE"
+            ? "Auto-freeze armed: locks immediately after the first settled charge."
+            : card.status === "FROZEN"
+              ? (card.freezeReason || "Frozen") + ". Unused USDC (" + usd(card.remainingCents) + ") is ready to recover."
+              : "Closed cleanly: " + usd(card.recoveredCents) + " unused USDC returned to your wallet.";
+
+        // Steps
+        document.getElementById("st1").className = "step-pill done";
+        document.getElementById("st2").className = "step-pill" + (card.chargeCount > 0 || card.status !== "ACTIVE" ? " done" : "");
+        document.getElementById("st3").className = "step-pill" + (card.status === "RECOVERED" ? " done" : "");
+
+        // Context-aware buttons
+        const btnCharge = document.getElementById("btnCharge");
+        const btnRenewal = document.getElementById("btnRenewal");
+        const btnFreeze = document.getElementById("btnFreeze");
+        const btnRecover = document.getElementById("btnRecover");
+
+        btnCharge.disabled = card.status !== "ACTIVE";
+        btnFreeze.disabled = card.status !== "ACTIVE";
+        btnRenewal.className = "btn btn-danger" + (card.status === "FROZEN" ? " highlight" : "");
+        btnRecover.disabled = card.status !== "FROZEN" || card.remainingCents <= 0;
+        btnRecover.className = "btn btn-mint" + (card.status === "FROZEN" && card.remainingCents > 0 ? " ready" : "");
+
+        // Activity
+        document.getElementById("eventFeed").innerHTML = card.events
+          .map((ev) => {
+            const icCls = ev.kind === "ok" ? "ic-ok" : ev.kind === "err" ? "ic-err" : "ic-neu";
+            return (
+              '<div class="feed-row">' +
+              '<div class="feed-left">' +
+              '<div class="feed-ic ' + icCls + '">' + ev.icon + '</div>' +
+              '<div>' +
+              '<strong>' + ev.merchant + '</strong>' +
+              '<div style="font-size:12px;color:#5d6c65">' + ev.note + '</div>' +
+              '</div></div>' +
+              '<div style="text-align:right">' +
+              '<strong class="mono" style="font-size:12px">' + ev.amountText + '</strong>' +
+              '<div class="mono" style="font-size:10px;color:#7a8882">' + ev.type + (ev.at ? " · " + ev.at : "") + '</div>' +
+              '</div></div>'
+            );
+          })
+          .join("");
+      }
+
+      // Seed initial card + check honest /api/status mode
+      state.cards.push(makeCard("One-Time Checkout", 25));
+      state.selectedId = state.cards[0].id;
+      render();
+
+      fetch("/api/status")
+        .then((r) => r.json())
+        .then((d) => {
+          document.getElementById("modePill").textContent =
+            d.mode === "vibed-api-live" ? "Vibed Cards API: Live" : "Sandbox simulation (adapter ready)";
+        })
+        .catch(() => {
+          document.getElementById("modePill").textContent = "Sandbox simulation (local)";
+        });
+    </script>
+  </body>
+</html>

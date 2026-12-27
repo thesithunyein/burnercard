@@ -1,0 +1,12 @@
+{
+  "name": "burnercard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Single-use virtual cards with an exact USDC limit that automatically freeze after one payment.",
+  "scripts": {
+    "test": "node --test tests/burnercard.test.mjs",
+    "dev": "node src/dev-server.mjs"
+  },
+  "license": "MIT"
+}

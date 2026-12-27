@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/app", "destination": "/web/app.html" },
+    { "source": "/", "destination": "/web/index.html" },
+    { "source": "/logo.svg", "destination": "/web/public/logo.svg" },
+    { "source": "/(.*)", "destination": "/web/$1" }
+  ]
+}
