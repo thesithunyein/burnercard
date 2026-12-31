@@ -463,6 +463,25 @@
         }
         .toast { bottom: 78px; right: 14px; left: 14px; text-align: center; }
       }
+    
+      .filter-bar { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+      .search-input {
+        width: 100%; padding: 8px 11px; border-radius: 9px;
+        border: 1px solid var(--border); font: inherit; font-size: 13px; background: #fafaf7;
+      }
+      .chip-row { display: flex; gap: 6px; }
+      .chip {
+        appearance: none; border: 1px solid var(--border); background: #fff; color: var(--muted);
+        font: inherit; font-size: 11.5px; font-weight: 600; padding: 4px 10px;
+        border-radius: 999px; cursor: pointer;
+      }
+      .chip.active { background: var(--pine); color: #fff; border-color: var(--pine); }
+      .tx-box {
+        margin-top: 18px; border-top: 1px solid var(--border); padding-top: 16px;
+      }
+      .tx-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+      .nav-item svg { width: 17px; height: 17px; shape-rendering: geometricPrecision; }
+
     </style>
   </head>
   <body>
@@ -475,23 +494,23 @@
           </a>
           <nav class="nav-list" aria-label="Primary">
             <button class="nav-item active" data-view="cards" onclick="setView('cards')">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2.5"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
               Cards
             </button>
             <button class="nav-item" data-view="issue" onclick="setView('issue')">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
               Issue
             </button>
             <button class="nav-item" data-view="activity" onclick="setView('activity')">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg>
               Activity
             </button>
             <button class="nav-item" data-view="recovery" onclick="setView('recovery')">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
               Recovery
             </button>
             <button class="nav-item" data-view="settings" onclick="setView('settings')">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#13251E"/><circle cx="15" cy="12" r="2" fill="#13251E"/><circle cx="10" cy="18" r="2" fill="#13251E"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3"/><circle cx="12" cy="4" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="20" r="2"/></svg>
               Settings
             </button>
           </nav>
@@ -502,11 +521,11 @@
             <div class="lbl">Available balance</div>
             <div class="val tnum" id="sidebarBalance">—</div>
           </div>
-          <a class="nav-item" href="/verify" style="font-size:13px;padding:8px 10px">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
-            Verification status
-          </a>
           <a class="nav-item" href="/" style="font-size:13px;padding:8px 10px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            Back to home
+          </a>
+<a class="nav-item" href="/" style="font-size:13px;padding:8px 10px">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
             Home
           </a>
@@ -544,6 +563,14 @@
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <strong style="font-size:14px">Issued cards (<span id="cardCount">0</span>)</strong>
                   <button class="btn btn-link" style="font-size:12px" type="button" onclick="loadAccountCards()">Refresh</button>
+                </div>
+                <div class="filter-bar">
+                  <input id="cardSearch" class="search-input" type="text" placeholder="Search cards..." oninput="renderCards()" />
+                  <div class="chip-row">
+                    <button type="button" class="chip active" data-filter="all" onclick="setFilter('all')">All</button>
+                    <button type="button" class="chip" data-filter="active" onclick="setFilter('active')">Active</button>
+                    <button type="button" class="chip" data-filter="frozen" onclick="setFilter('frozen')">Frozen</button>
+                  </div>
                 </div>
                 <div id="cardList" class="card-list"></div>
               </div>
@@ -585,7 +612,15 @@
                 <div class="action-bar">
                   <button class="btn btn-danger" id="freezeToggleBtn" type="button" onclick="toggleFreezeSelected()">Freeze card</button>
                   <button class="btn btn-outline" type="button" onclick="copySelectedId()">Copy card ID</button>
-                  <button class="btn btn-outline" type="button" onclick="setView('recovery')">Recover remaining balance</button>
+                  <button class="btn btn-outline" type="button" onclick="topUpSelected()">Top up</button>
+                  <button class="btn btn-outline" type="button" onclick="setView('recovery')">Recover balance</button>
+                </div>
+                <div class="tx-box">
+                  <div class="tx-head">
+                    <strong style="font-size:13.5px">Recent transactions</strong>
+                    <button class="btn btn-link" style="font-size:12px" type="button" onclick="loadSelectedTransactions()">Refresh</button>
+                  </div>
+                  <div id="txList" style="font-size:13px;color:var(--muted)">Select a card to load live transactions.</div>
                 </div>
               </div>
             </div>
@@ -688,10 +723,7 @@
               <div style="margin-top:18px;font-size:13px;color:var(--muted);line-height:1.55">
                 Rate limit protection: up to <strong>8 card issuances per hour per IP</strong> to safeguard the shared account balance.
               </div>
-              <div style="margin-top:16px">
-                <a class="btn btn-outline" href="/verify">Open verification page</a>
-              </div>
-            </div>
+</div>
           </section>
         </main>
       </div>
@@ -700,23 +732,23 @@
     <!-- Mobile Bottom Navigation -->
     <nav class="mobile-nav" aria-label="Mobile primary">
       <button class="nav-item active" data-view="cards" onclick="setView('cards')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2.5"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
         Cards
       </button>
       <button class="nav-item" data-view="issue" onclick="setView('issue')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
         Issue
       </button>
       <button class="nav-item" data-view="activity" onclick="setView('activity')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg>
         Activity
       </button>
       <button class="nav-item" data-view="recovery" onclick="setView('recovery')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
         Recovery
       </button>
       <button class="nav-item" data-view="settings" onclick="setView('settings')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3"/><circle cx="12" cy="4" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="20" r="2"/></svg>
         Settings
       </button>
     </nav>
@@ -819,7 +851,13 @@
           state.selectedId = state.cards[0].id;
         }
 
-        list.innerHTML = state.cards
+        const q = (document.getElementById("cardSearch")?.value || "").trim().toLowerCase();
+        const filtered = state.cards.filter((c) => {
+          const okF = state.filter === "all" || c.status === state.filter;
+          const okQ = !q || (c.label || "").toLowerCase().includes(q) || c.id.toLowerCase().includes(q);
+          return okF && okQ;
+        });
+        list.innerHTML = filtered.length ? filtered
           .map((c) => {
             const isSel = c.id === state.selectedId;
             const isActive = c.status === "active";
@@ -832,7 +870,7 @@
               <span class="pill ${isActive ? 'pill-active' : 'pill-frozen'}">${c.status}</span>
             </button>`;
           })
-          .join("");
+          .join("") : `<div style="font-size:12.5px;color:var(--muted);padding:12px 4px">No matching cards.</div>`;
 
         const cur = state.cards.find((c) => c.id === state.selectedId);
         if (!cur) return;
@@ -850,7 +888,67 @@
         updateRecoveryPreview();
       }
 
+      
+      state.filter = "all";
+      function setFilter(f) {
+        state.filter = f;
+        document.querySelectorAll(".chip[data-filter]").forEach((c) => c.classList.toggle("active", c.dataset.filter === f));
+        renderCards();
+      }
+
+      async function topUpSelected() {
+        const cur = state.cards.find((c) => c.id === state.selectedId);
+        if (!cur) return;
+        const input = prompt("Top up amount in USD (minimum 5.00):", "10.00");
+        if (!input) return;
+        const amount = parseFloat(input);
+        if (isNaN(amount) || amount < 5) {
+          toast("Minimum top up is $5.00");
+          return;
+        }
+        try {
+          const res = await fetch(`/api/vibed/cards/${encodeURIComponent(cur.id)}/topup`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ amount_usd: amount })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          cur.plannedCap = (cur.plannedCap || 0) + amount;
+          logActivity("Card topped up", `${cur.id} · +$${amount.toFixed(2)}`, cur.status.toUpperCase());
+          refreshStatus();
+          updateRecoveryPreview();
+          toast(`Added $${amount.toFixed(2)}`);
+        } catch (err) {
+          toast(err.message || "Top up failed");
+        }
+      }
+
+      async function loadSelectedTransactions() {
+        const cur = state.cards.find((c) => c.id === state.selectedId);
+        const box = document.getElementById("txList");
+        if (!cur || !box) return;
+        box.textContent = "Loading transactions...";
+        try {
+          const res = await fetch(`/api/vibed/cards/${encodeURIComponent(cur.id)}/transactions`, { cache: "no-store" });
+          const data = await res.json();
+          const txs = Array.isArray(data) ? data : (data.transactions || data.data || []);
+          if (!txs.length) {
+            box.textContent = "No charges yet on this card.";
+            return;
+          }
+          box.innerHTML = txs.map((t) => {
+            const m = t.merchant || t.description || "Checkout";
+            const amt = typeof t.amount_usd === "number" ? `$${t.amount_usd.toFixed(2)}` : (t.amount || "—");
+            return `<div class="activity-row" style="padding:10px 0"><span>${m}</span><strong class="tnum">${amt}</strong></div>`;
+          }).join("");
+        } catch {
+          box.textContent = "Unable to load transactions right now.";
+        }
+      }
+
       function selectCard(id) {
+        setTimeout(loadSelectedTransactions, 20);
         state.selectedId = id;
         renderCards();
       }
