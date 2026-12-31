@@ -2,6 +2,11 @@
   <img src="web/public/logo.jpg" alt="BurnerCard Logo" width="150" />
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/landing.png" alt="BurnerCard landing page" width="100%" />
+</p>
+
+
 <h1 align="center">BurnerCard</h1>
 
 <p align="center">
