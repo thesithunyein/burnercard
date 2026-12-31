@@ -637,6 +637,12 @@
               <div class="field">
                 <label for="issueCap">Planned checkout limit (USD)</label>
                 <input id="issueCap" type="number" min="5" step="0.01" value="25.00" class="tnum" />
+                <div class="chip-row" style="margin-top:8px">
+                  <button type="button" class="chip" onclick="setIssuePreset(10)">$10</button>
+                  <button type="button" class="chip active" onclick="setIssuePreset(25)">$25</button>
+                  <button type="button" class="chip" onclick="setIssuePreset(50)">$50</button>
+                  <button type="button" class="chip" onclick="setIssuePreset(100)">$100</button>
+                </div>
                 <div class="hint">Tracked for residual balance recovery preview after the card freezes.</div>
               </div>
 
@@ -720,6 +726,7 @@
               <div style="margin-top:18px;font-size:13px;color:var(--muted);line-height:1.55">
                 Rate limit protection: up to <strong>8 card issuances per hour per IP</strong> to safeguard the shared account balance.
               </div>
+              <div style="margin-top:14px"><button type="button" class="btn btn-outline" style="padding:7px 12px;font-size:12.5px" onclick="clearLocalData()">Clear local card list</button></div>
 </div>
           </section>
         </main>
@@ -768,6 +775,44 @@
         settings: "Settings"
       };
 
+      
+      const STORAGE_KEY = "burnercard_workspace_v1";
+      function saveLocalState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            cards: state.cards,
+            selectedId: state.selectedId,
+            activity: state.activity.slice(0, 50)
+          }));
+        } catch {}
+      }
+      function loadLocalState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (Array.isArray(saved.cards)) state.cards = saved.cards;
+          if (saved.selectedId) state.selectedId = saved.selectedId;
+          if (Array.isArray(saved.activity)) state.activity = saved.activity;
+        } catch {}
+      }
+      function clearLocalData() {
+        localStorage.removeItem(STORAGE_KEY);
+        state.cards = [];
+        state.selectedId = null;
+        state.activity = [];
+        renderCards();
+        renderActivity();
+        toast("Local list cleared");
+      }
+      function setIssuePreset(val) {
+        const input = document.getElementById("issueCap");
+        if (input) input.value = val.toFixed(2);
+        document.querySelectorAll("#view-issue .chip").forEach((b) => {
+          b.classList.toggle("active", b.textContent === "$" + val);
+        });
+      }
+
       function toast(msg) {
         const el = document.getElementById("toast");
         el.textContent = msg;
@@ -788,6 +833,7 @@
           topBtn2.style.display = (view === "issue" || (view === "cards" && !state.cards.length)) ? "none" : "inline-flex";
         }
         if (view === "recovery") updateRecoveryPreview();
+        saveLocalState();
       }
 
       function logActivity(title, detail, badge) {
@@ -798,6 +844,7 @@
           time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
         });
         renderActivity();
+        saveLocalState();
       }
 
       function renderActivity() {
@@ -913,7 +960,11 @@
           if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
           cur.plannedCap = (cur.plannedCap || 0) + amount;
           logActivity("Card topped up", `${cur.id} · +$${amount.toFixed(2)}`, cur.status.toUpperCase());
-          refreshStatus();
+          loadLocalState();
+      renderCards();
+      renderActivity();
+      if (state.selectedId && typeof loadSelectedTransactions === 'function') loadSelectedTransactions();
+      refreshStatus();
           updateRecoveryPreview();
           toast(`Added $${amount.toFixed(2)}`);
         } catch (err) {
@@ -998,6 +1049,7 @@
             toast("No existing cards found");
           }
           renderCards();
+          if (state.selectedId && typeof loadSelectedTransactions === 'function') loadSelectedTransactions();
         } catch (err) {
           toast(err.message || "Could not load cards");
         } finally {
