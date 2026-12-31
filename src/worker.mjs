@@ -1,5 +1,18 @@
 ﻿import { getProviderMode, verifyWebhookSignature } from "./core.mjs";
 
+
+// Lightweight in-memory per-IP rate limit (protects finite sandbox balance)
+const issueBuckets = new Map();
+function checkIssueRateLimit(request, limit = 8, windowMs = 3600_000) {
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const now = Date.now();
+  const prev = (issueBuckets.get(ip) || []).filter((t) => now - t < windowMs);
+  if (prev.length >= limit) return false;
+  prev.push(now);
+  issueBuckets.set(ip, prev);
+  return true;
+}
+
 const VIBED_BASE_URL = "https://vibed.cards";
 
 function json(data, status = 200) {
@@ -91,6 +104,9 @@ export default {
           return json(r.data, r.status);
         }
         if (request.method === "POST") {
+          if (!checkIssueRateLimit(request, 8)) {
+            return json({ error: "Sandbox rate limit reached. Try again later." }, 429);
+          }
           const body = await request.json().catch(() => ({}));
           const payload = {
             type: "online",
