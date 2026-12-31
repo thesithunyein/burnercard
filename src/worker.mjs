@@ -51,6 +51,7 @@ export default {
       if (pathname === "/app" || pathname === "/app/") {
         return env.ASSETS.fetch(new Request(new URL("/app.html", url.origin), request));
       }
+      if (pathname === "/logo.jpg") { return env.ASSETS.fetch(new Request(new URL("/public/logo.jpg", url.origin), request)); }
       if (pathname === "/logo.png") { return env.ASSETS.fetch(new Request(new URL("/public/logo.png", url.origin), request)); }
       if (pathname === "/logo.jpg" || pathname === "/logo.png") { return env.ASSETS.fetch(new Request(new URL("/public/logo.png", url.origin), request)); }
       if (pathname === "/logo.svg") {
@@ -67,6 +68,7 @@ export default {
     }
   }
 };
+
 
 
 
