@@ -2,11 +2,6 @@
   <img src="web/public/logo.jpg" alt="BurnerCard Logo" width="150" />
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/landing.png" alt="BurnerCard landing page" width="100%" />
-</p>
-
-
 <h1 align="center">BurnerCard</h1>
 
 <p align="center">
@@ -14,8 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://burnercard.sithunyein.com">Live App</a> ·
-
+  
   <a href="https://burnercard.sithunyein.com/app">Launch /app</a> ·
   <a href="https://burnercard.sithunyein.com/verify">Quick Verify</a> ·
   <a href="https://burnercard.sithunyein.com/api/status">Live API Status</a> ·
@@ -27,6 +21,10 @@
   <img src="https://img.shields.io/badge/Runtime-Cloudflare_Workers-F38020?style=flat-square" alt="Cloudflare Workers" />
   <img src="https://img.shields.io/badge/Tests-9%2F9_passing-34D399?style=flat-square" alt="9/9 Tests Passing" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/landing.png" alt="BurnerCard landing page" width="100%" />
 </p>
 
 ## Overview
