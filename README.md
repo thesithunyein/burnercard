@@ -137,29 +137,41 @@ burnercard/
 
 ## Live Vibed Cards Sandbox Proof
 
-BurnerCard is connected live to the official Vibed Cards Sandbox API (`https://vibed.cards`) through server-side Cloudflare Worker proxy routes. API keys and webhook signing secrets live only inside Cloudflare secrets (`apiKeyConfigured: true`, `webhookConfigured: true`).
+BurnerCard is connected live to the official Vibed Cards Sandbox API (`https://vibed.cards`) through server-side Cloudflare Worker proxy routes. API keys and webhook signing secrets live only inside Cloudflare secrets (`apiKeyConfigured: true`, `webhookConfigured: true`, `livemode: false`).
 
 ### 60-Second Judge Verification
 1. Open **[https://burnercard.sithunyein.com/verify](https://burnercard.sithunyein.com/verify)** — zero login required.
-2. Check live runtime status via `GET /api/status` (`mode: "vibed-sandbox-live"`, live sandbox `balanceUsd`).
-3. Click **`Run full lifecycle (live sandbox)`** to issue a real `type: "online"` card, freeze it live on Vibed servers, and inspect the exact JSON responses.
-4. Optionally connect Phantom (read-only) or paste a Solana address to preview the residual USDC recovery destination (`livemode: false`).
+2. Inspect live `GET /api/status` (`mode: "vibed-sandbox-live"`, live sandbox balance).
+3. Click **`Run full lifecycle (live sandbox)`** to execute:
+   - `POST /api/vibed/cards` (`type: "online"`) — issues a real sandbox card
+   - `POST /api/verify/webhook-freeze` — fires an **HMAC-SHA256 signed** `card.charge.settled` webhook that verifies signature and calls Vibed's live `/freeze`
+   - `GET /api/vibed/cards/:id` — independently confirms `status: "frozen"` directly from Vibed's servers
+   - `GET /api/vibed/balance` — displays updated live balance and residual USDC recovery preview
+4. Optionally connect **Phantom** (Devnet SOL balance + Solana Explorer link) or verify ownership via `signMessage` on `/app`.
 
 ### Verified Live Test Cards (Frozen on Vibed Servers)
 | Card ID | Type | Charge | Final Status | Proof |
 |---|---|---|---|---|
-| `card_test_online_tsyq12n77p` | `online` | `$10.05` | `frozen` | CLI issue + freeze (`balance_usd: 979.90`, `livemode: false`) |
-| `card_test_online_glixidb8dq` | `online` | `$10.05` | `frozen` | Browser `/verify` run (HTTP `201`, `balance_usd: 969.85`, `livemode: false`) |
+| `card_test_online_tsyq12n77p` | `online` | `$10.05` | `frozen` | CLI issue + live freeze (`balance_usd: 979.90`) |
+| `card_test_online_glixidb8dq` | `online` | `$10.05` | `frozen` | Browser `/verify` run (HTTP `201`, `balance_usd: 969.85`) |
+| `card_test_online_pumsyr1bp2` | `online` | `$10.05` | `frozen` | Full HMAC-SHA256 webhook freeze + `GET /cards/:id` confirmation (`balance_usd: 959.80`) |
 
 ### Live Server-Side API Routes
-- `GET /api/status` — live runtime mode, secret configuration flags, and Vibed sandbox balance
-- `GET /api/vibed/balance` — live prepaid sandbox balance from `https://vibed.cards/api/v1/balance`
+- `GET /api/status` — runtime mode, secret configuration flags, and live Vibed sandbox balance
+- `GET /api/vibed/balance` — live prepaid balance from `https://vibed.cards/api/v1/balance`
 - `GET /api/vibed/cards` — list sandbox cards
-- `POST /api/vibed/cards` — issue a `type: "online"` card (no phone required, `Idempotency-Key` safe)
-- `POST /api/vibed/cards/:id/topup` — top up exact USD amount
+- `GET /api/vibed/cards/:id` — fetch live card status directly from Vibed
+- `POST /api/vibed/cards` — issue a `type: "online"` card (rate-limited: `8`/hr per IP, `Idempotency-Key` safe)
+- `POST /api/vibed/cards/:id/topup` — top up exact USD amount (`>= $5`)
 - `POST /api/vibed/cards/:id/freeze` & `/unfreeze` — live server-side freeze/unfreeze
-- `GET /api/vibed/cards/:id/transactions` — card transaction history
-- `POST /api/webhooks/vibed` — verifies signature and calls live Vibed `/freeze` on `card.charge.settled` / `transaction.authorized`
+- `GET /api/vibed/cards/:id/transactions` — live card transaction history
+- `POST /api/verify/webhook-freeze` — triggers an HMAC-SHA256 signed `card.charge.settled` event into the freeze flow
+- `POST /api/webhooks/vibed` — verifies HMAC signature and calls live Vibed `/freeze`
+
+### Production Readiness (Mainnet Path)
+- **Zero-code mainnet switch:** swap `vbd_test_` → `vbd_live_` in Cloudflare secrets (`VIBED_API_KEY`).
+- **Database schema included:** `schema.sql` provides ready-to-bind **Cloudflare D1** tables (`wallets`, `cards`, `recovery_events`).
+- **Wallet auth:** Phantom `signMessage` ownership verification built into `/app` Recovery (no email/password required).
 
 ## API Reference
 
