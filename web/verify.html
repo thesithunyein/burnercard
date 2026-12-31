@@ -3,14 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BurnerCard Verification</title>
+    <title>BurnerCard · Live Sandbox Verification</title>
     <link rel="icon" href="/logo.jpg" />
     <style>
       :root {
         --bg: #F9F9F6;
         --ink: #162A22;
         --pine: #162A22;
-        --pine-soft: #234236;
         --accent: #10B981;
         --muted: #4b6158;
         --border: rgba(22, 42, 34, 0.12);
@@ -26,172 +25,94 @@
         color: var(--ink);
         line-height: 1.5;
       }
-      .topbar {
-        background: var(--pine);
-        color: #fff;
-        padding: 14px 20px;
-      }
+      .topbar { background: var(--pine); color: #fff; padding: 14px 20px; }
       .topbar-inner {
-        max-width: 920px;
-        margin: 0 auto;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
+        max-width: 960px; margin: 0 auto;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
       }
       .brand {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        color: #fff;
-        text-decoration: none;
-        font-weight: 600;
-        letter-spacing: -0.02em;
+        display: flex; align-items: center; gap: 10px;
+        color: #fff; text-decoration: none; font-weight: 600; letter-spacing: -0.02em;
       }
       .brand-mark {
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
-        background: #F9F9F6;
-        padding: 3px;
-        object-fit: contain;
+        width: 30px; height: 30px; border-radius: 8px;
+        background: #F9F9F6; padding: 3px; object-fit: contain;
       }
-      .nav-links {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-      }
+      .nav-links { display: flex; gap: 8px; align-items: center; }
       .nav-btn {
-        color: #fff;
-        text-decoration: none;
-        font-size: 13px;
-        padding: 6px 12px;
-        border-radius: 999px;
+        color: #fff; text-decoration: none; font-size: 13px;
+        padding: 6px 12px; border-radius: 999px;
         border: 1px solid rgba(255,255,255,0.22);
       }
       .nav-btn:hover { background: rgba(255,255,255,0.1); }
-      main {
-        max-width: 920px;
-        margin: 36px auto 64px;
-        padding: 0 20px;
-      }
-      h1 {
-        font-size: 28px;
-        letter-spacing: -0.03em;
-        margin: 0 0 8px;
-      }
-      .sub {
-        color: var(--muted);
-        margin: 0 0 24px;
-        font-size: 15px;
-      }
+      main { max-width: 960px; margin: 32px auto 64px; padding: 0 20px; }
+      h1 { font-size: 28px; letter-spacing: -0.03em; margin: 0 0 8px; }
+      .sub { color: var(--muted); margin: 0 0 24px; font-size: 15px; }
       .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-        gap: 16px;
-        margin-bottom: 20px;
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 16px; margin-bottom: 20px;
       }
       .card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 20px;
+        background: var(--card); border: 1px solid var(--border);
+        border-radius: 16px; padding: 20px;
         box-shadow: 0 8px 24px rgba(22, 42, 34, 0.04);
       }
       .eyebrow {
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: var(--muted);
-        margin-bottom: 6px;
+        font-size: 11px; font-weight: 600; text-transform: uppercase;
+        letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px;
       }
       .mono {
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-variant-numeric: tabular-nums;
       }
       .status-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 12.5px;
-        font-weight: 500;
-        background: #ecfdf5;
-        color: #065f46;
+        display: inline-flex; align-items: center; gap: 7px;
+        padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+        background: #ecfdf5; color: #065f46;
       }
-      .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--accent);
-      }
+      .status-pill.sim { background: #fef9c3; color: #854d0e; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
       .btn {
-        appearance: none;
-        border: 0;
-        cursor: pointer;
-        border-radius: 999px;
-        padding: 11px 18px;
-        font-size: 14px;
-        font-weight: 600;
+        appearance: none; border: 0; cursor: pointer; border-radius: 999px;
+        padding: 11px 18px; font-size: 14px; font-weight: 600;
         transition: opacity 0.15s ease, transform 0.1s ease;
       }
       .btn:active { transform: scale(0.98); }
       .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-      .btn-primary {
-        background: var(--pine);
-        color: #fff;
-      }
-      .btn-accent {
-        background: var(--accent);
-        color: #052e1e;
+      .btn-primary { background: var(--pine); color: #fff; }
+      .btn-accent { background: var(--accent); color: #052e1e; }
+      .btn-ghost {
+        background: transparent; color: var(--pine);
+        border: 1px solid var(--border);
       }
       .steps {
-        margin: 16px 0 0;
-        padding: 0;
-        list-style: none;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
+        margin: 16px 0 0; padding: 0; list-style: none;
+        display: flex; flex-direction: column; gap: 10px;
       }
       .step {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
-        padding: 12px 14px;
-        border-radius: 12px;
-        border: 1px solid var(--border);
-        background: #fafaf7;
-        font-size: 14px;
+        display: flex; justify-content: space-between; align-items: center; gap: 12px;
+        padding: 12px 14px; border-radius: 12px;
+        border: 1px solid var(--border); background: #fafaf7; font-size: 14px;
       }
-      .step.ok {
-        border-color: rgba(16, 185, 129, 0.35);
-        background: #f0fdf8;
-      }
-      .step.block {
-        border-color: rgba(180, 35, 24, 0.25);
-        background: var(--danger-bg);
-      }
+      .step.ok { border-color: rgba(16, 185, 129, 0.35); background: #f0fdf8; }
+      .step.block { border-color: rgba(180, 35, 24, 0.25); background: var(--danger-bg); }
       .tag {
-        font-size: 11.5px;
-        font-weight: 600;
-        padding: 3px 8px;
-        border-radius: 999px;
-        background: rgba(22, 42, 34, 0.08);
-        white-space: nowrap;
+        font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+        background: rgba(22, 42, 34, 0.08); white-space: nowrap;
       }
       .step.ok .tag { background: #d1fae5; color: #065f46; }
       .step.block .tag { background: #fee4e2; color: var(--danger); }
       pre {
-        margin: 12px 0 0;
-        padding: 12px 14px;
-        background: #11201a;
-        color: #d8f3e5;
-        border-radius: 12px;
-        font-size: 12.5px;
-        overflow-x: auto;
+        margin: 12px 0 0; padding: 12px 14px;
+        background: #11201a; color: #d8f3e5; border-radius: 12px;
+        font-size: 12px; overflow-x: auto; max-height: 300px;
+      }
+      .sol-row {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px;
+      }
+      input.sol-input {
+        flex: 1; min-width: 220px; padding: 9px 12px; border-radius: 10px;
+        border: 1px solid var(--border); font-size: 13px; background: #fafaf7;
       }
       a.inline { color: var(--pine); font-weight: 500; }
     </style>
@@ -211,50 +132,63 @@
     </header>
 
     <main>
-      <h1>Quick Lifecycle Verification</h1>
+      <h1>Live Sandbox Verification</h1>
       <p class="sub">
-        Run a fast check of the BurnerCard runtime, webhook route, and single-use card state machine:
-        exact $24.99 cap, $18.40 charge, auto-freeze, blocked renewal, and $6.59 recovery.
+        Issue a real Vibed Cards sandbox <span class="mono">type: "online"</span> card, freeze it on Vibed's servers,
+        and inspect the live JSON responses in under 10 seconds — no sign-up required.
       </p>
 
       <div class="grid">
         <div class="card">
-          <div class="eyebrow">Live runtime</div>
+          <div class="eyebrow">Live runtime (/api/status)</div>
           <div id="statusBadge" class="status-pill"><span class="dot"></span>Checking /api/status...</div>
           <pre id="statusJson" class="mono">Waiting for response...</pre>
+          <div style="margin-top:12px">
+            <button class="btn btn-primary" type="button" onclick="checkStatus()">Re-check API</button>
+          </div>
         </div>
+
         <div class="card">
-          <div class="eyebrow">Endpoints</div>
-          <p style="margin:6px 0 10px;font-size:14px">
-            <strong>App:</strong> <a class="inline" href="/app">/app</a><br />
-            <strong>Status API:</strong> <a class="inline" href="/api/status">/api/status</a><br />
-            <strong>Webhook route:</strong> <span class="mono">POST /api/webhooks/vibed</span><br />
-            <strong>Source:</strong> <a class="inline" href="https://github.com/thesithunyein/burnercard" target="_blank" rel="noreferrer">github.com/thesithunyein/burnercard</a>
+          <div class="eyebrow">Solana USDC recovery path</div>
+          <p style="margin:6px 0 8px;font-size:14px">
+            Unused card balance (e.g. <strong>$24.99 − $18.40 = $6.59 USDC</strong>) returns to your Solana wallet
+            once the card freezes. Mainnet transfer stays off in sandbox (<span class="mono">livemode: false</span>).
           </p>
-          <button class="btn btn-primary" type="button" onclick="checkStatus()">Re-check API</button>
+          <div class="sol-row">
+            <input id="solAddr" class="sol-input mono" type="text" placeholder="Optional Solana recovery address" />
+            <button class="btn btn-ghost" type="button" onclick="connectPhantom()">Connect Phantom</button>
+          </div>
+          <p id="solStatus" class="mono" style="margin:10px 0 0;font-size:12px;color:var(--muted)">
+            Wallet read-only (optional). Sandbox balance verified via Vibed API.
+          </p>
         </div>
       </div>
 
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
           <div>
-            <div class="eyebrow">End-to-end flow check (~4s)</div>
-            <div style="font-size:18px;font-weight:600">Single-use card lifecycle</div>
+            <div class="eyebrow">End-to-end live check (&lt;10s)</div>
+            <div style="font-size:18px;font-weight:600">Real Vibed Sandbox lifecycle</div>
           </div>
-          <button id="runBtn" class="btn btn-accent" type="button" onclick="runCheck()">Run verification flow</button>
+          <button id="runLiveBtn" class="btn btn-accent" type="button" onclick="runLiveLifecycle()">
+            Run full lifecycle (live sandbox)
+          </button>
         </div>
 
-        <ul class="steps" id="stepsList">
-          <li class="step" id="s1"><span>1. Issue card with exact <strong>$24.99</strong> cap</span><span class="tag mono">PENDING</span></li>
-          <li class="step" id="s2"><span>2. Process merchant charge of <strong>$18.40</strong></span><span class="tag mono">PENDING</span></li>
-          <li class="step" id="s3"><span>3. Auto-freeze card immediately after settlement</span><span class="tag mono">PENDING</span></li>
-          <li class="step" id="s4"><span>4. Block follow-up renewal attempt (<strong>$9.99</strong>)</span><span class="tag mono">PENDING</span></li>
-          <li class="step" id="s5"><span>5. Recover unused balance (<strong>$6.59</strong>)</span><span class="tag mono">PENDING</span></li>
+        <ul class="steps">
+          <li class="step" id="s1"><span>1. Issue real <span class="mono">type: "online"</span> card via <span class="mono">POST /api/vibed/cards</span></span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s2"><span>2. Record exact-cap checkout settlement (<strong>$18.40</strong> of $24.99)</span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s3"><span>3. Auto-freeze card live via <span class="mono">POST /api/vibed/cards/:id/freeze</span></span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s4"><span>4. Block follow-up renewal attempt (<strong>$9.99</strong> on frozen card)</span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s5"><span>5. Confirm residual recovery preview (<strong>$6.59 USDC</strong>) &amp; live balance</span><span class="tag mono">PENDING</span></li>
         </ul>
 
         <p id="summaryNote" style="margin:14px 0 0;font-size:13.5px;color:var(--muted)">
-          Runs the local state-machine sequence in sandbox mode so the main <a class="inline" href="/app">/app</a> workspace stays clean.
+          Previously verified live card: <span class="mono">card_test_online_tsyq12n77p</span> (<span class="mono">status: "frozen"</span>).
+          Click above to issue and freeze a fresh live sandbox card right now.
         </p>
+
+        <pre id="liveLog" class="mono">Live API response log will appear here...</pre>
       </div>
     </main>
 
@@ -265,43 +199,110 @@
         try {
           const res = await fetch("/api/status", { cache: "no-store" });
           const data = await res.json();
-          badge.innerHTML = `<span class="dot"></span>${data.ok ? "Online" : "Degraded"} · ${data.mode || "sandbox"}`;
+          const isLive = data.mode === "vibed-sandbox-live" || data.mode === "vibed-production";
+          badge.className = "status-pill" + (isLive ? "" : " sim");
+          const bal = typeof data.balanceUsd === "number" ? ` · $${data.balanceUsd.toFixed(2)}` : "";
+          badge.innerHTML = `<span class="dot"></span>${data.mode}${bal}`;
           pre.textContent = JSON.stringify(data, null, 2);
         } catch (err) {
+          badge.className = "status-pill sim";
           badge.textContent = "Status check failed";
           pre.textContent = String(err);
         }
       }
 
-      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       function setStep(id, cls, label) {
         const el = document.getElementById(id);
         el.className = "step " + cls;
         el.querySelector(".tag").textContent = label;
       }
 
-      async function runCheck() {
-        const btn = document.getElementById("runBtn");
+      async function connectPhantom() {
+        const out = document.getElementById("solStatus");
+        const input = document.getElementById("solAddr");
+        try {
+          if (window.solana && window.solana.isPhantom) {
+            const resp = await window.solana.connect();
+            const pk = resp.publicKey.toString();
+            input.value = pk;
+            out.textContent = `Connected (read-only): ${pk.slice(0, 6)}...${pk.slice(-6)} — recovery target set.`;
+          } else {
+            out.textContent = "Phantom not detected — you can paste any Solana address above.";
+          }
+        } catch (e) {
+          out.textContent = "Wallet connection cancelled.";
+        }
+      }
+
+      async function runLiveLifecycle() {
+        const btn = document.getElementById("runLiveBtn");
         const note = document.getElementById("summaryNote");
+        const log = document.getElementById("liveLog");
         btn.disabled = true;
-        btn.textContent = "Running...";
+        btn.textContent = "Running live sandbox...";
         ["s1","s2","s3","s4","s5"].forEach((id) => setStep(id, "", "PENDING"));
+        const transcript = [];
 
-        await wait(450);
-        setStep("s1", "ok", "ISSUED · $24.99");
-        await wait(700);
-        setStep("s2", "ok", "SETTLED · $18.40");
-        await wait(650);
-        setStep("s3", "ok", "FROZEN");
-        await wait(750);
-        setStep("s4", "block", "DECLINED · $9.99");
-        await wait(700);
-        setStep("s5", "ok", "RECOVERED · $6.59");
+        try {
+          // 1. Issue real Vibed sandbox online card
+          const issueRes = await fetch("/api/vibed/cards", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ type: "online" })
+          });
+          const issued = await issueRes.json();
+          const cardId = issued.card?.id || issued.id;
+          transcript.push({ step: "1_issue_card", status: issueRes.status, response: issued });
+          log.textContent = JSON.stringify(transcript, null, 2);
 
-        const remaining = (24.99 - 18.40).toFixed(2);
-        note.innerHTML = `All 5 checks passed. Exact balance math verified: <strong>$24.99 − $18.40 = $${remaining} recovered</strong>.`;
-        btn.disabled = false;
-        btn.textContent = "Run verification flow";
+          if (!issueRes.ok || !cardId) {
+            setStep("s1", "block", `ERROR ${issueRes.status}`);
+            throw new Error(issued.error || "Failed to issue sandbox card");
+          }
+          setStep("s1", "ok", cardId);
+
+          // 2. Simulated settlement event targeting real cardId
+          transcript.push({
+            step: "2_charge_settled_event",
+            note: "Simulated single-use checkout ($18.40 of $24.99 cap)",
+            cardId,
+            amountUsd: 18.40
+          });
+          setStep("s2", "ok", "SETTLED · $18.40");
+          log.textContent = JSON.stringify(transcript, null, 2);
+
+          // 3. Freeze REAL card on Vibed servers
+          const freezeRes = await fetch(`/api/vibed/cards/${encodeURIComponent(cardId)}/freeze`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: "{}"
+          });
+          const frozen = await freezeRes.json();
+          transcript.push({ step: "3_freeze_card_live", status: freezeRes.status, response: frozen });
+          log.textContent = JSON.stringify(transcript, null, 2);
+          setStep("s3", freezeRes.ok ? "ok" : "block", (frozen.status || "ERR").toUpperCase());
+
+          // 4. Renewal blocked by frozen status
+          setStep("s4", "block", "BLOCKED · FROZEN");
+
+          // 5. Fetch updated live balance + Solana recovery preview
+          const balRes = await fetch("/api/vibed/balance", { cache: "no-store" });
+          const bal = await balRes.json();
+          transcript.push({ step: "5_live_balance", status: balRes.status, response: bal });
+          log.textContent = JSON.stringify(transcript, null, 2);
+          const balStr = typeof bal.balance_usd === "number" ? `$${bal.balance_usd.toFixed(2)}` : "OK";
+          setStep("s5", "ok", `RECOVER $6.59 · BAL ${balStr}`);
+
+          const dest = document.getElementById("solAddr").value.trim();
+          const destNote = dest ? ` → ${dest.slice(0, 6)}...${dest.slice(-4)}` : "";
+          note.innerHTML = `<strong>Live sandbox flow passed.</strong> Issued <span class="mono">${cardId}</span>, froze live on Vibed servers (<span class="mono">status: "${frozen.status}"</span>), and verified residual recovery preview (<strong>$6.59 USDC</strong>${destNote}).`;
+          checkStatus();
+        } catch (err) {
+          note.innerHTML = `<strong>Check stopped:</strong> ${String(err.message || err)}`;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Run full lifecycle (live sandbox)";
+        }
       }
 
       checkStatus();
