@@ -1,10 +1,44 @@
-import { getProviderMode, verifyWebhookSignature } from "./core.mjs";
+﻿import { getProviderMode, verifyWebhookSignature } from "./core.mjs";
+
+const VIBED_BASE_URL = "https://vibed.cards";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8" }
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    }
   });
+}
+
+function resolveMode(env) {
+  const key = (env.VIBED_API_KEY || "").trim();
+  if (key.startsWith("vbd_live_")) return "vibed-production";
+  if (key.startsWith("vbd_test_")) return "vibed-sandbox-live";
+  return getProviderMode(env).mode || "sandbox-simulation";
+}
+
+async function vibedFetch(env, path, options = {}) {
+  const key = (env.VIBED_API_KEY || "").trim();
+  if (!key) {
+    return { ok: false, status: 503, data: { error: "VIBED_API_KEY not configured on Worker." } };
+  }
+  const baseUrl = (env.VIBED_API_BASE_URL || VIBED_BASE_URL).replace(/\/$/, "");
+  const headers = {
+    authorization: `Bearer ${key}`,
+    "content-type": "application/json",
+    ...(options.headers || {})
+  };
+  const res = await fetch(`${baseUrl}${path}`, { ...options, headers });
+  const text = await res.text();
+  let data;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { raw: text };
+  }
+  return { ok: res.ok, status: res.status, data };
 }
 
 export default {
@@ -12,18 +46,87 @@ export default {
     const url = new URL(request.url);
     const { pathname } = url;
 
-    // Pass Cloudflare Worker bindings through to core helpers expecting process.env
     const prevKey = process.env.VIBED_API_KEY;
     const prevSecret = process.env.VIBED_WEBHOOK_SECRET;
     if (env.VIBED_API_KEY && !process.env.VIBED_API_KEY) process.env.VIBED_API_KEY = env.VIBED_API_KEY;
     if (env.VIBED_WEBHOOK_SECRET && !process.env.VIBED_WEBHOOK_SECRET) process.env.VIBED_WEBHOOK_SECRET = env.VIBED_WEBHOOK_SECRET;
 
     try {
+      const mode = resolveMode(env);
+      const baseUrl = (env.VIBED_API_BASE_URL || VIBED_BASE_URL).replace(/\/$/, "");
+      const webhookConfigured = Boolean((env.VIBED_WEBHOOK_SECRET || "").trim());
+
+      // === Live runtime status ===
       if (pathname === "/api/status") {
         if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-        return json({ ok: true, runtime: "cloudflare-workers", ...getProviderMode(env) });
+        const status = {
+          ok: true,
+          runtime: "cloudflare-workers",
+          mode,
+          baseUrl,
+          apiKeyConfigured: Boolean((env.VIBED_API_KEY || "").trim()),
+          webhookConfigured
+        };
+        if (status.apiKeyConfigured) {
+          const bal = await vibedFetch(env, "/api/v1/balance");
+          if (bal.ok) {
+            status.balanceUsd = bal.data.balance_usd ?? bal.data.balanceUsd ?? null;
+          } else {
+            status.balanceCheckError = bal.data.error || `HTTP ${bal.status}`;
+          }
+        }
+        return json(status);
       }
 
+      // === Live Vibed Cards Sandbox Proxy Routes ===
+      if (pathname === "/api/vibed/balance") {
+        if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+        const r = await vibedFetch(env, "/api/v1/balance");
+        return json(r.data, r.status);
+      }
+
+      if (pathname === "/api/vibed/cards") {
+        if (request.method === "GET") {
+          const r = await vibedFetch(env, "/api/v1/cards");
+          return json(r.data, r.status);
+        }
+        if (request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          const payload = {
+            type: "online",
+            ...body
+          };
+          const idem = request.headers.get("idempotency-key") || `bc_${crypto.randomUUID()}`;
+          const r = await vibedFetch(env, "/api/v1/cards", {
+            method: "POST",
+            headers: { "Idempotency-Key": idem },
+            body: JSON.stringify(payload)
+          });
+          return json(r.data, r.status);
+        }
+        return json({ error: "Method not allowed" }, 405);
+      }
+
+      const cardActionMatch = pathname.match(/^\/api\/vibed\/cards\/([^/]+)\/(topup|freeze|unfreeze|transactions)$/);
+      if (cardActionMatch) {
+        const [, cardId, action] = cardActionMatch;
+        if (action === "transactions") {
+          if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+          const r = await vibedFetch(env, `/api/v1/cards/${encodeURIComponent(cardId)}/transactions`);
+          return json(r.data, r.status);
+        }
+        if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+        const raw = await request.text();
+        const idem = request.headers.get("idempotency-key") || `bc_${crypto.randomUUID()}`;
+        const r = await vibedFetch(env, `/api/v1/cards/${encodeURIComponent(cardId)}/${action}`, {
+          method: "POST",
+          headers: { "Idempotency-Key": idem },
+          body: raw || "{}"
+        });
+        return json(r.data, r.status);
+      }
+
+      // === Auto-freeze Webhook Handler ===
       if (pathname === "/api/webhooks/vibed") {
         if (request.method !== "POST") return json({ error: "Method not allowed. Use POST." }, 405);
         const rawBody = await request.text();
@@ -33,8 +136,21 @@ export default {
           return json({ error: "Invalid webhook signature." }, 401);
         }
         const payload = rawBody ? JSON.parse(rawBody) : {};
-        const { eventType = "card.charge.settled", cardId = "unknown", amountUsd = 0 } = payload;
+        const eventType = payload.eventType || payload.type || "card.charge.settled";
+        const cardId = payload.cardId || payload.card_id || payload.data?.card_id || "unknown";
+        const amountUsd = payload.amountUsd ?? payload.amount_usd ?? payload.amount ?? payload.data?.amount_usd ?? 0;
         const shouldFreeze = eventType === "card.charge.settled" || eventType === "transaction.authorized";
+
+        let freezeResult = null;
+        if (shouldFreeze && cardId !== "unknown" && (env.VIBED_API_KEY || "").trim()) {
+          const fr = await vibedFetch(env, `/api/v1/cards/${encodeURIComponent(cardId)}/freeze`, {
+            method: "POST",
+            headers: { "Idempotency-Key": `freeze_${cardId}_${eventType}` },
+            body: "{}"
+          });
+          freezeResult = { called: true, ok: fr.ok, status: fr.status, response: fr.data };
+        }
+
         return json({
           ok: true,
           received: eventType,
@@ -42,21 +158,30 @@ export default {
           amountUsd,
           action: shouldFreeze ? "freeze_card" : "none",
           freezeReason: shouldFreeze ? "Single-use payment completed" : null,
-          provider: getProviderMode(env).mode,
+          provider: mode,
+          freezeResult,
           processedAt: new Date().toISOString()
         });
       }
 
-      // Clean static route rewrites matching vercel.json
+      // === Static routes ===
       if (pathname === "/app" || pathname === "/app/") {
         return env.ASSETS.fetch(new Request(new URL("/app.html", url.origin), request));
       }
-      if (pathname === "/logo.jpg") { return env.ASSETS.fetch(new Request(new URL("/public/logo.jpg", url.origin), request)); }
-      if (pathname === "/logo.png") { return env.ASSETS.fetch(new Request(new URL("/public/logo.png", url.origin), request)); }
-      if (pathname === "/logo.jpg" || pathname === "/logo.png") { return env.ASSETS.fetch(new Request(new URL("/public/logo.png", url.origin), request)); }
-      if (pathname.startsWith("/brands/")) { return env.ASSETS.fetch(new Request(new URL("/public" + pathname, url.origin), request)); }
+      if (pathname === "/verify" || pathname === "/verify/") {
+        return env.ASSETS.fetch(new Request(new URL("/verify.html", url.origin), request));
+      }
+      if (pathname === "/logo.jpg") {
+        return env.ASSETS.fetch(new Request(new URL("/public/logo.jpg", url.origin), request));
+      }
+      if (pathname === "/logo.png") {
+        return env.ASSETS.fetch(new Request(new URL("/public/logo.png", url.origin), request));
+      }
       if (pathname === "/logo.svg") {
         return env.ASSETS.fetch(new Request(new URL("/public/logo.svg", url.origin), request));
+      }
+      if (pathname.startsWith("/brands/")) {
+        return env.ASSETS.fetch(new Request(new URL("/public" + pathname, url.origin), request));
       }
       return env.ASSETS.fetch(request);
     } catch (err) {
@@ -69,8 +194,3 @@ export default {
     }
   }
 };
-
-
-
-
-
