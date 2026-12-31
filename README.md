@@ -134,6 +134,33 @@ burnercard/
 └── wrangler.jsonc              # Cloudflare Workers deployment config
 ```
 
+
+## Live Vibed Cards Sandbox Proof
+
+BurnerCard is connected live to the official Vibed Cards Sandbox API (`https://vibed.cards`) through server-side Cloudflare Worker proxy routes. API keys and webhook signing secrets live only inside Cloudflare secrets (`apiKeyConfigured: true`, `webhookConfigured: true`).
+
+### 60-Second Judge Verification
+1. Open **[https://burnercard.sithunyein.com/verify](https://burnercard.sithunyein.com/verify)** — zero login required.
+2. Check live runtime status via `GET /api/status` (`mode: "vibed-sandbox-live"`, live sandbox `balanceUsd`).
+3. Click **`Run full lifecycle (live sandbox)`** to issue a real `type: "online"` card, freeze it live on Vibed servers, and inspect the exact JSON responses.
+4. Optionally connect Phantom (read-only) or paste a Solana address to preview the residual USDC recovery destination (`livemode: false`).
+
+### Verified Live Test Cards (Frozen on Vibed Servers)
+| Card ID | Type | Charge | Final Status | Proof |
+|---|---|---|---|---|
+| `card_test_online_tsyq12n77p` | `online` | `$10.05` | `frozen` | CLI issue + freeze (`balance_usd: 979.90`, `livemode: false`) |
+| `card_test_online_glixidb8dq` | `online` | `$10.05` | `frozen` | Browser `/verify` run (HTTP `201`, `balance_usd: 969.85`, `livemode: false`) |
+
+### Live Server-Side API Routes
+- `GET /api/status` — live runtime mode, secret configuration flags, and Vibed sandbox balance
+- `GET /api/vibed/balance` — live prepaid sandbox balance from `https://vibed.cards/api/v1/balance`
+- `GET /api/vibed/cards` — list sandbox cards
+- `POST /api/vibed/cards` — issue a `type: "online"` card (no phone required, `Idempotency-Key` safe)
+- `POST /api/vibed/cards/:id/topup` — top up exact USD amount
+- `POST /api/vibed/cards/:id/freeze` & `/unfreeze` — live server-side freeze/unfreeze
+- `GET /api/vibed/cards/:id/transactions` — card transaction history
+- `POST /api/webhooks/vibed` — verifies signature and calls live Vibed `/freeze` on `card.charge.settled` / `transaction.authorized`
+
 ## API Reference
 
 ### `GET /api/status`
