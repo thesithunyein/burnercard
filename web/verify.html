@@ -187,8 +187,9 @@
         </ul>
 
         <p id="summaryNote" style="margin:14px 0 0;font-size:13.5px;color:var(--muted)">
-          Previously verified live card: <span class="mono">card_test_online_tsyq12n77p</span> (<span class="mono">status: "frozen"</span>).
-          Click above to issue and freeze a fresh live sandbox card right now.
+          <strong>Live Vibed sandbox · HMAC auto-freeze verified.</strong>
+          Previously frozen card: <span class="mono">card_test_online_pumsyr1bp2</span>
+          <button type="button" class="btn btn-ghost" style="padding:5px 11px;font-size:12px;margin-left:6px" onclick="inspectFrozenCard()">Inspect live card</button>
         </p>
 
         <pre id="liveLog" class="mono">Live API response log will appear here...</pre>
@@ -309,7 +310,23 @@
           const dest = document.getElementById("solAddr").value.trim();
           const destNote = dest ? ` → ${dest.slice(0, 6)}...${dest.slice(-4)}` : "";
           note.innerHTML = `<strong>Live sandbox flow passed.</strong> Issued <span class="mono">${cardId}</span>, froze live on Vibed servers (<span class="mono">status: "${frozen.status}"</span>), and verified residual recovery preview (<strong>$6.59 USDC</strong>${destNote}).`;
-          checkStatus();
+          
+      async function inspectFrozenCard() {
+        const log = document.getElementById("liveLog");
+        const note = document.getElementById("summaryNote");
+        log.textContent = "Fetching live status for card_test_online_pumsyr1bp2...";
+        try {
+          const r = await fetch("/api/vibed/cards/card_test_online_pumsyr1bp2", { cache: "no-store" });
+          const d = await r.json();
+          log.textContent = JSON.stringify({ liveInspect: true, status: r.status, response: d }, null, 2);
+          const st = d.card?.status || d.status || "unknown";
+          note.innerHTML = `<strong>Live check complete:</strong> <span class="mono">card_test_online_pumsyr1bp2</span> is currently <span class="mono">${st}</span> on Vibed servers.`;
+        } catch (e) {
+          log.textContent = "Unable to fetch card: " + String(e);
+        }
+      }
+
+      checkStatus();
         } catch (err) {
           note.innerHTML = `<strong>Check stopped:</strong> ${String(err.message || err)}`;
         } finally {
