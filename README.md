@@ -27,6 +27,15 @@
   <img src="docs/screenshots/landing.png" alt="BurnerCard landing page" width="100%" />
 </p>
 
+## For Judges
+
+| Link | What it checks |
+|---|---|
+| **[burnercard.sithunyein.com/verify](https://burnercard.sithunyein.com/verify)** | One-click live sandbox check: issues a real `type: "online"` card, fires an **HMAC-SHA256 signed** `card.charge.settled` webhook to freeze it live on Vibed servers, and confirms `status: "frozen"` via `GET /api/v1/cards/:id`. |
+| **[burnercard.sithunyein.com/app](https://burnercard.sithunyein.com/app)** | Clean commercial card workspace (left sidebar, empty start, live card issue/top-up/freeze/unfreeze/transactions, Phantom Devnet read + `signMessage` ownership check, zero sign-up). |
+| **[burnercard.sithunyein.com/api/status](https://burnercard.sithunyein.com/api/status)** | Live runtime JSON (`mode: "vibed-sandbox-live"`, `apiKeyConfigured: true`, `webhookConfigured: true`, live sandbox balance). |
+| **Frozen live proof IDs** | `card_test_online_tsyq12n77p` · `card_test_online_glixidb8dq` · `card_test_online_pumsyr1bp2` (`livemode: false`) |
+
 ## Overview
 
 **BurnerCard** is a single-use virtual card experience built on **Solana** for the **Vibed Cards Hackathon** (`Cards` primary track, `Bring Users to Solana` secondary track).
