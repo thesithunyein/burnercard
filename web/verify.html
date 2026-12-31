@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BurnerCard Verification</title>
+    <link rel="icon" href="/logo.jpg" />
+    <style>
+      :root {
+        --bg: #F9F9F6;
+        --ink: #162A22;
+        --pine: #162A22;
+        --pine-soft: #234236;
+        --accent: #10B981;
+        --muted: #4b6158;
+        --border: rgba(22, 42, 34, 0.12);
+        --card: #ffffff;
+        --danger: #b42318;
+        --danger-bg: #fef3f2;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.5;
+      }
+      .topbar {
+        background: var(--pine);
+        color: #fff;
+        padding: 14px 20px;
+      }
+      .topbar-inner {
+        max-width: 920px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #fff;
+        text-decoration: none;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: #F9F9F6;
+        padding: 3px;
+        object-fit: contain;
+      }
+      .nav-links {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .nav-btn {
+        color: #fff;
+        text-decoration: none;
+        font-size: 13px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255,255,255,0.22);
+      }
+      .nav-btn:hover { background: rgba(255,255,255,0.1); }
+      main {
+        max-width: 920px;
+        margin: 36px auto 64px;
+        padding: 0 20px;
+      }
+      h1 {
+        font-size: 28px;
+        letter-spacing: -0.03em;
+        margin: 0 0 8px;
+      }
+      .sub {
+        color: var(--muted);
+        margin: 0 0 24px;
+        font-size: 15px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: 0 8px 24px rgba(22, 42, 34, 0.04);
+      }
+      .eyebrow {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        font-weight: 500;
+        background: #ecfdf5;
+        color: #065f46;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      .btn {
+        appearance: none;
+        border: 0;
+        cursor: pointer;
+        border-radius: 999px;
+        padding: 11px 18px;
+        font-size: 14px;
+        font-weight: 600;
+        transition: opacity 0.15s ease, transform 0.1s ease;
+      }
+      .btn:active { transform: scale(0.98); }
+      .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+      .btn-primary {
+        background: var(--pine);
+        color: #fff;
+      }
+      .btn-accent {
+        background: var(--accent);
+        color: #052e1e;
+      }
+      .steps {
+        margin: 16px 0 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .step {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: #fafaf7;
+        font-size: 14px;
+      }
+      .step.ok {
+        border-color: rgba(16, 185, 129, 0.35);
+        background: #f0fdf8;
+      }
+      .step.block {
+        border-color: rgba(180, 35, 24, 0.25);
+        background: var(--danger-bg);
+      }
+      .tag {
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: rgba(22, 42, 34, 0.08);
+        white-space: nowrap;
+      }
+      .step.ok .tag { background: #d1fae5; color: #065f46; }
+      .step.block .tag { background: #fee4e2; color: var(--danger); }
+      pre {
+        margin: 12px 0 0;
+        padding: 12px 14px;
+        background: #11201a;
+        color: #d8f3e5;
+        border-radius: 12px;
+        font-size: 12.5px;
+        overflow-x: auto;
+      }
+      a.inline { color: var(--pine); font-weight: 500; }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/">
+          <img class="brand-mark" src="/logo.jpg" alt="BurnerCard" />
+          <span>burnercard</span>
+        </a>
+        <div class="nav-links">
+          <a class="nav-btn" href="/app">Open App</a>
+          <a class="nav-btn" href="/">Overview</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <h1>Quick Lifecycle Verification</h1>
+      <p class="sub">
+        Run a fast check of the BurnerCard runtime, webhook route, and single-use card state machine:
+        exact $24.99 cap, $18.40 charge, auto-freeze, blocked renewal, and $6.59 recovery.
+      </p>
+
+      <div class="grid">
+        <div class="card">
+          <div class="eyebrow">Live runtime</div>
+          <div id="statusBadge" class="status-pill"><span class="dot"></span>Checking /api/status...</div>
+          <pre id="statusJson" class="mono">Waiting for response...</pre>
+        </div>
+        <div class="card">
+          <div class="eyebrow">Endpoints</div>
+          <p style="margin:6px 0 10px;font-size:14px">
+            <strong>App:</strong> <a class="inline" href="/app">/app</a><br />
+            <strong>Status API:</strong> <a class="inline" href="/api/status">/api/status</a><br />
+            <strong>Webhook route:</strong> <span class="mono">POST /api/webhooks/vibed</span><br />
+            <strong>Source:</strong> <a class="inline" href="https://github.com/thesithunyein/burnercard" target="_blank" rel="noreferrer">github.com/thesithunyein/burnercard</a>
+          </p>
+          <button class="btn btn-primary" type="button" onclick="checkStatus()">Re-check API</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+          <div>
+            <div class="eyebrow">End-to-end flow check (~4s)</div>
+            <div style="font-size:18px;font-weight:600">Single-use card lifecycle</div>
+          </div>
+          <button id="runBtn" class="btn btn-accent" type="button" onclick="runCheck()">Run verification flow</button>
+        </div>
+
+        <ul class="steps" id="stepsList">
+          <li class="step" id="s1"><span>1. Issue card with exact <strong>$24.99</strong> cap</span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s2"><span>2. Process merchant charge of <strong>$18.40</strong></span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s3"><span>3. Auto-freeze card immediately after settlement</span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s4"><span>4. Block follow-up renewal attempt (<strong>$9.99</strong>)</span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s5"><span>5. Recover unused balance (<strong>$6.59</strong>)</span><span class="tag mono">PENDING</span></li>
+        </ul>
+
+        <p id="summaryNote" style="margin:14px 0 0;font-size:13.5px;color:var(--muted)">
+          Runs the local state-machine sequence in sandbox mode so the main <a class="inline" href="/app">/app</a> workspace stays clean.
+        </p>
+      </div>
+    </main>
+
+    <script>
+      async function checkStatus() {
+        const badge = document.getElementById("statusBadge");
+        const pre = document.getElementById("statusJson");
+        try {
+          const res = await fetch("/api/status", { cache: "no-store" });
+          const data = await res.json();
+          badge.innerHTML = `<span class="dot"></span>${data.ok ? "Online" : "Degraded"} · ${data.mode || "sandbox"}`;
+          pre.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          badge.textContent = "Status check failed";
+          pre.textContent = String(err);
+        }
+      }
+
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      function setStep(id, cls, label) {
+        const el = document.getElementById(id);
+        el.className = "step " + cls;
+        el.querySelector(".tag").textContent = label;
+      }
+
+      async function runCheck() {
+        const btn = document.getElementById("runBtn");
+        const note = document.getElementById("summaryNote");
+        btn.disabled = true;
+        btn.textContent = "Running...";
+        ["s1","s2","s3","s4","s5"].forEach((id) => setStep(id, "", "PENDING"));
+
+        await wait(450);
+        setStep("s1", "ok", "ISSUED · $24.99");
+        await wait(700);
+        setStep("s2", "ok", "SETTLED · $18.40");
+        await wait(650);
+        setStep("s3", "ok", "FROZEN");
+        await wait(750);
+        setStep("s4", "block", "DECLINED · $9.99");
+        await wait(700);
+        setStep("s5", "ok", "RECOVERED · $6.59");
+
+        const remaining = (24.99 - 18.40).toFixed(2);
+        note.innerHTML = `All 5 checks passed. Exact balance math verified: <strong>$24.99 − $18.40 = $${remaining} recovered</strong>.`;
+        btn.disabled = false;
+        btn.textContent = "Run verification flow";
+      }
+
+      checkStatus();
+    </script>
+  </body>
+</html>

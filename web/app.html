@@ -768,15 +768,7 @@
                 Recover unused USDC
               </button>
             </div>
-
-            
-        <div class="judge-banner">
-          <div>
-            <strong>One-click Judge Demo · Full single-use lifecycle (~6s)</strong>
-            <span id="judgeStatus">Exact $24.99 cap → $18.40 charge → auto-freeze → renewal blocked → $6.59 recovered.</span>
-          </div>
-          <button type="button" class="judge-btn" id="btnJudgeDemo" onclick="runJudgeDemo()">▶ Run Judge Demo</button>
-        </div>
+</div>
 
             <div id="noticeBox" class="notice" style="display:none"></div>
           </section>
@@ -1141,41 +1133,6 @@
         });
     
       let __demoRunning = false;
-      async function runJudgeDemo() {
-        if (__demoRunning) return;
-        __demoRunning = true;
-        const btn = document.getElementById("btnJudgeDemo");
-        const st = document.getElementById("judgeStatus");
-        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-        const setSt = (msg) => { if (st) st.textContent = msg; };
-        if (btn) { btn.disabled = true; btn.textContent = "Running demo…"; }
-        try {
-          setSt("Step 1/4: Issuing exact-cap virtual card ($24.99)…");
-          document.getElementById("cardLabel").value = "CloudHost Trial";
-          document.getElementById("cardLimit").value = "24.99";
-          createCard();
-          await wait(1100);
-
-          setSt("Step 2/4: Settling first charge ($18.40) via webhook → auto-freezing…");
-          document.getElementById("merchantInput").value = "CloudHost Pro";
-          document.getElementById("chargeInput").value = "18.40";
-          await runCharge("CloudHost Pro", 18.40);
-          await wait(1400);
-
-          setSt("Step 3/4: Simulating recurring renewal ($18.40) → blocked automatically…");
-          tryRenewal();
-          await wait(1400);
-
-          setSt("Step 4/4: Recovering unspent $6.59 USDC back to wallet…");
-          if (typeof recoverBalance === "function") recoverBalance();
-          setSt("Done! $24.99 cap → $18.40 paid once → auto-frozen → renewal blocked → $6.59 recovered.");
-          showNotice("Judge Demo complete: 1 payment settled, recurring charge blocked, $6.59 recovered automatically.", "ok");
-        } finally {
-          __demoRunning = false;
-          if (btn) { btn.disabled = false; btn.textContent = "↺ Replay Judge Demo"; }
-        }
-      }
-
-    </script>
+</script>
   </body>
 </html>

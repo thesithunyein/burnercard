@@ -10,6 +10,8 @@
 
 <p align="center">
   <a href="https://burnercard.sithunyein.com">Live App</a> ·
+- **Quick judge verification:** https://burnercard.sithunyein.com/verify (live `/api/status` + 4s single-use lifecycle check)
+
   <a href="https://burnercard.sithunyein.com/app">Launch /app</a> ·
   <a href="https://burnercard.sithunyein.com/api/status">Live API Status</a> ·
   <a href="https://vibed.cards/hackathon">Vibed Cards Hackathon</a>
