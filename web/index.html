@@ -15,6 +15,9 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <style>
       :root {
         --forest: #162a22;
@@ -1301,6 +1304,24 @@
         .orbit-node span { width: 22px; height: 22px; font-size: 10px; }
         .footer-input { width: 100%; }
       }
+    
+      /* === Harmonized Product Polish (matches /app) === */
+      html { scroll-behavior: smooth; }
+      body {
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+      h1, h2, h3 { letter-spacing: -0.03em; }
+      .mono, code, pre {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+        font-variant-numeric: tabular-nums;
+      }
+      /* Keep CTAs crisp and single-line */
+      nav a, .btn, button { white-space: nowrap; }
+      /* Clean subtle scroll offset for anchored sections */
+      section[id] { scroll-margin-top: 76px; }
+
     </style>
   </head>
   <body>
@@ -1858,7 +1879,7 @@
               <span class="faq-icon">+</span>
             </button>
             <div class="faq-a">
-              The interface clearly displays its provider mode from /api/status. Without VIBED_API_KEY configured, it runs in sandbox simulation mode so you can test the exact issuance, freeze, and recovery flow safely.
+              The interface clearly displays its provider mode from /api/status. Without VIBED_API_KEY configured, it runs in live Vibed API mode so you can test the exact issuance, freeze, and recovery flow safely.
             </div>
           </div>
         </div>
