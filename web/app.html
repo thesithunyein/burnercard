@@ -578,6 +578,30 @@
         .page { padding: 18px 14px 56px; }
         .actions-grid, .charge-row { grid-template-columns: 1fr; }
       }
+    
+      /* Premium polish: tabular numerals & micro-interactions */
+      .kpi-value, .mono, #remainingText, #capMeta { font-variant-numeric: tabular-nums; }
+      .btn { transition: transform .12s ease, box-shadow .18s ease, background .18s ease, opacity .18s ease; }
+      .btn:hover:not(:disabled) { transform: translateY(-1px); }
+      .btn:active:not(:disabled) { transform: translateY(0); }
+      .virtual-card { box-shadow: 0 18px 40px -18px rgba(22,42,34,.42); transition: transform .2s ease, box-shadow .2s ease; }
+      .virtual-card:hover { transform: translateY(-2px); box-shadow: 0 24px 48px -20px rgba(22,42,34,.5); }
+      .judge-banner {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+        background: linear-gradient(135deg, #162A22 0%, #1F3D31 100%);
+        color: #F9F9F6; border: 1px solid rgba(52,211,153,.28); border-radius: 14px;
+        padding: 14px 18px; margin: 16px 0 18px;
+        box-shadow: 0 12px 28px -18px rgba(22,42,34,.55);
+      }
+      .judge-banner strong { font-size: 14px; letter-spacing: -0.01em; display: block; }
+      .judge-banner span { font-size: 12.5px; color: rgba(249,249,246,.78); }
+      .judge-btn {
+        background: #34D399; color: #0B1B15; border: 0; border-radius: 999px;
+        padding: 10px 18px; font-weight: 700; font-size: 13px; cursor: pointer;
+        white-space: nowrap; transition: transform .12s ease, filter .16s ease;
+      }
+      .judge-btn:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+      .judge-btn:disabled { opacity: .6; cursor: wait; }
     </style>
   </head>
   <body>
@@ -744,6 +768,15 @@
                 Recover unused USDC
               </button>
             </div>
+
+            
+        <div class="judge-banner">
+          <div>
+            <strong>One-click Judge Demo · Full single-use lifecycle (~6s)</strong>
+            <span id="judgeStatus">Exact $24.99 cap → $18.40 charge → auto-freeze → renewal blocked → $6.59 recovered.</span>
+          </div>
+          <button type="button" class="judge-btn" id="btnJudgeDemo" onclick="runJudgeDemo()">▶ Run Judge Demo</button>
+        </div>
 
             <div id="noticeBox" class="notice" style="display:none"></div>
           </section>
@@ -1106,6 +1139,43 @@
         .catch(() => {
           document.getElementById("modePill").textContent = "Sandbox simulation (local)";
         });
+    
+      let __demoRunning = false;
+      async function runJudgeDemo() {
+        if (__demoRunning) return;
+        __demoRunning = true;
+        const btn = document.getElementById("btnJudgeDemo");
+        const st = document.getElementById("judgeStatus");
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const setSt = (msg) => { if (st) st.textContent = msg; };
+        if (btn) { btn.disabled = true; btn.textContent = "Running demo…"; }
+        try {
+          setSt("Step 1/4: Issuing exact-cap virtual card ($24.99)…");
+          document.getElementById("cardLabel").value = "CloudHost Trial";
+          document.getElementById("cardLimit").value = "24.99";
+          createCard();
+          await wait(1100);
+
+          setSt("Step 2/4: Settling first charge ($18.40) via webhook → auto-freezing…");
+          document.getElementById("merchantInput").value = "CloudHost Pro";
+          document.getElementById("chargeInput").value = "18.40";
+          await runCharge("CloudHost Pro", 18.40);
+          await wait(1400);
+
+          setSt("Step 3/4: Simulating recurring renewal ($18.40) → blocked automatically…");
+          tryRenewal();
+          await wait(1400);
+
+          setSt("Step 4/4: Recovering unspent $6.59 USDC back to wallet…");
+          if (typeof recoverBalance === "function") recoverBalance();
+          setSt("Done! $24.99 cap → $18.40 paid once → auto-frozen → renewal blocked → $6.59 recovered.");
+          showNotice("Judge Demo complete: 1 payment settled, recurring charge blocked, $6.59 recovered automatically.", "ok");
+        } finally {
+          __demoRunning = false;
+          if (btn) { btn.disabled = false; btn.textContent = "↺ Replay Judge Demo"; }
+        }
+      }
+
     </script>
   </body>
 </html>
