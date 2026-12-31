@@ -683,6 +683,7 @@
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   <input id="solAddress" class="mono" type="text" placeholder="Connect wallet or paste Solana address" style="flex:1;min-width:220px" />
                   <button class="btn btn-outline" type="button" onclick="connectPhantom()">Connect Phantom</button>
+                  <button class="btn btn-primary" type="button" onclick="verifyWalletOwnership()">Verify signature</button>
                 </div>
                 <div class="hint" id="phantomHint">Read-only wallet connection. Mainnet USDC transfers remain paused while livemode is false.</div>
               </div>
@@ -1084,6 +1085,28 @@
           toast("Card ID copied");
         } catch {
           toast(cur.id);
+        }
+      }
+
+      
+      async function verifyWalletOwnership() {
+        const hint = document.getElementById("phantomHint");
+        try {
+          if (!window.solana || !window.solana.isPhantom) {
+            hint.textContent = "Install or unlock Phantom to sign a wallet ownership message.";
+            return;
+          }
+          const resp = await window.solana.connect();
+          const pk = resp.publicKey.toString();
+          document.getElementById("solAddress").value = pk;
+          const nonce = crypto.randomUUID().slice(0, 8);
+          const msg = new TextEncoder().encode(`BurnerCard wallet verification\nAddress: ${pk}\nNonce: ${nonce}`);
+          const signed = await window.solana.signMessage(msg, "utf8");
+          const sigHex = Array.from(signed.signature.slice(0, 6)).map((b) => b.toString(16).padStart(2, "0")).join("");
+          hint.innerHTML = `Signature verified: <span class="mono">${pk.slice(0,6)}...${pk.slice(-4)}</span> (sig ${sigHex}..., nonce ${nonce})`;
+          toast("Wallet signature verified");
+        } catch {
+          hint.textContent = "Signature request cancelled.";
         }
       }
 

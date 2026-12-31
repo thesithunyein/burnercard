@@ -1,0 +1,36 @@
+-- BurnerCard production schema for Cloudflare D1 (multi-user persistence)
+-- Bind with: npx wrangler d1 create burnercard-db
+-- Apply with: npx wrangler d1 execute burnercard-db --file=schema.sql
+
+CREATE TABLE IF NOT EXISTS wallets (
+  address TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_seen_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS cards (
+  id TEXT PRIMARY KEY,
+  wallet_address TEXT,
+  label TEXT NOT NULL DEFAULT 'Single-use card',
+  planned_cap_usd REAL NOT NULL,
+  charged_usd REAL NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active',
+  livemode INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  frozen_at TEXT,
+  FOREIGN KEY (wallet_address) REFERENCES wallets(address)
+);
+
+CREATE TABLE IF NOT EXISTS recovery_events (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL,
+  wallet_address TEXT NOT NULL,
+  amount_usdc REAL NOT NULL,
+  network TEXT NOT NULL DEFAULT 'solana-devnet',
+  tx_signature TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (card_id) REFERENCES cards(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cards_wallet ON cards(wallet_address);
+CREATE INDEX IF NOT EXISTS idx_recovery_card ON recovery_events(card_id);

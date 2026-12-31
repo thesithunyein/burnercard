@@ -180,10 +180,10 @@
 
         <ul class="steps">
           <li class="step" id="s1"><span>1. Issue real <span class="mono">type: "online"</span> card via <span class="mono">POST /api/vibed/cards</span></span><span class="tag mono">PENDING</span></li>
-          <li class="step" id="s2"><span>2. Record exact-cap checkout settlement (<strong>$18.40</strong> of $24.99)</span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s2"><span>2. Fire HMAC-signed <span class="mono">card.charge.settled</span> webhook (<strong>$18.40</strong>)</span><span class="tag mono">PENDING</span></li>
           <li class="step" id="s3"><span>3. Auto-freeze card live via <span class="mono">POST /api/vibed/cards/:id/freeze</span></span><span class="tag mono">PENDING</span></li>
-          <li class="step" id="s4"><span>4. Block follow-up renewal attempt (<strong>$9.99</strong> on frozen card)</span><span class="tag mono">PENDING</span></li>
-          <li class="step" id="s5"><span>5. Confirm residual recovery preview (<strong>$6.59 USDC</strong>) &amp; live balance</span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s4"><span>4. Confirm <span class="mono">status: "frozen"</span> directly via <span class="mono">GET /cards/:id</span></span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s5"><span>5. Verify live balance &amp; residual USDC recovery math (<strong>$6.59</strong>)</span><span class="tag mono">PENDING</span></li>
         </ul>
 
         <p id="summaryNote" style="margin:14px 0 0;font-size:13.5px;color:var(--muted)">
