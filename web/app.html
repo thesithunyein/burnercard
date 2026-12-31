@@ -1095,7 +1095,17 @@
             const resp = await window.solana.connect();
             const pk = resp.publicKey.toString();
             input.value = pk;
-            hint.textContent = `Connected read-only: ${pk.slice(0, 6)}...${pk.slice(-6)}`;
+            hint.innerHTML = `Connected: <a href="https://explorer.solana.com/address/${pk}?cluster=devnet" target="_blank" rel="noreferrer" style="color:#162A22;font-weight:600">${pk.slice(0,6)}...${pk.slice(-6)}</a> — checking Devnet...`;
+            try {
+              const rpc = await fetch("https://api.devnet.solana.com", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getBalance", params: [pk] })
+              });
+              const rj = await rpc.json();
+              const sol = ((rj.result?.value || 0) / 1e9).toFixed(4);
+              hint.innerHTML = `Connected: <a href="https://explorer.solana.com/address/${pk}?cluster=devnet" target="_blank" rel="noreferrer" style="color:#162A22;font-weight:600">${pk.slice(0,6)}...${pk.slice(-6)}</a> · Live Devnet: <strong>${sol} SOL</strong>`;
+            } catch {}
             toast("Wallet connected");
           } else {
             hint.textContent = "Phantom not detected — paste any Solana address manually.";

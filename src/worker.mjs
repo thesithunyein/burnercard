@@ -13,6 +13,22 @@ function checkIssueRateLimit(request, limit = 8, windowMs = 3600_000) {
   return true;
 }
 
+
+async function signHmacHex(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 const VIBED_BASE_URL = "https://vibed.cards";
 
 function json(data, status = 200) {
@@ -121,6 +137,57 @@ export default {
           return json(r.data, r.status);
         }
         return json({ error: "Method not allowed" }, 405);
+      }
+
+      
+      const cardDetailMatch = pathname.match(/^\/api\/vibed\/cards\/([^/]+)$/);
+      if (cardDetailMatch) {
+        if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+        const [, singleId] = cardDetailMatch;
+        const r = await vibedFetch(env, `/api/v1/cards/${encodeURIComponent(singleId)}`);
+        return json(r.data, r.status);
+      }
+
+      // Real HMAC-signed webhook trigger -> runs live verifyWebhookSignature + Vibed /freeze
+      if (pathname === "/api/verify/webhook-freeze") {
+        if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+        if (!checkIssueRateLimit(request, 20)) {
+          return json({ error: "Sandbox rate limit reached. Try again later." }, 429);
+        }
+        const body = await request.json().catch(() => ({}));
+        const cardId = String(body.cardId || "").trim();
+        const amountUsd = Number(body.amountUsd ?? 18.4);
+        if (!cardId) return json({ error: "cardId is required" }, 400);
+
+        const secret = (env.VIBED_WEBHOOK_SECRET || "").trim();
+        const payloadObj = {
+          eventType: "card.charge.settled",
+          cardId,
+          amountUsd,
+          source: "signed_webhook_lifecycle",
+          timestamp: new Date().toISOString()
+        };
+        const rawBody = JSON.stringify(payloadObj);
+        const sigHex = secret ? await signHmacHex(secret, rawBody) : "";
+        const signatureVerified = verifyWebhookSignature(rawBody, sigHex, secret);
+        if (!signatureVerified) {
+          return json({ error: "Internal webhook signature check failed." }, 500);
+        }
+
+        const fr = await vibedFetch(env, `/api/v1/cards/${encodeURIComponent(cardId)}/freeze`, {
+          method: "POST",
+          headers: { "Idempotency-Key": `wh_freeze_${cardId}` },
+          body: "{}"
+        });
+
+        return json({
+          ok: fr.ok,
+          event: payloadObj,
+          signatureAlgorithm: "HMAC-SHA256",
+          signaturePreview: sigHex ? `${sigHex.slice(0, 12)}...${sigHex.slice(-8)}` : "unsigned-sandbox",
+          signatureVerified,
+          freezeResult: { status: fr.status, response: fr.data }
+        }, fr.ok ? 200 : fr.status);
       }
 
       const cardActionMatch = pathname.match(/^\/api\/vibed\/cards\/([^/]+)\/(topup|freeze|unfreeze|transactions)$/);

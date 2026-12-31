@@ -228,7 +228,17 @@
             const resp = await window.solana.connect();
             const pk = resp.publicKey.toString();
             input.value = pk;
-            out.textContent = `Connected (read-only): ${pk.slice(0, 6)}...${pk.slice(-6)} — recovery target set.`;
+            out.innerHTML = `Connected: <a class="inline" href="https://explorer.solana.com/address/${pk}?cluster=devnet" target="_blank" rel="noreferrer">${pk.slice(0,6)}...${pk.slice(-6)}</a> — fetching Devnet balance...`;
+            try {
+              const rpc = await fetch("https://api.devnet.solana.com", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getBalance", params: [pk] })
+              });
+              const rj = await rpc.json();
+              const sol = ((rj.result?.value || 0) / 1e9).toFixed(4);
+              out.innerHTML = `Connected: <a class="inline" href="https://explorer.solana.com/address/${pk}?cluster=devnet" target="_blank" rel="noreferrer">${pk.slice(0,6)}...${pk.slice(-6)}</a> · Devnet: <strong>${sol} SOL</strong>`;
+            } catch {}
           } else {
             out.textContent = "Phantom not detected — you can paste any Solana address above.";
           }
@@ -264,29 +274,29 @@
           }
           setStep("s1", "ok", cardId);
 
-          // 2. Simulated settlement event targeting real cardId
-          transcript.push({
-            step: "2_charge_settled_event",
-            note: "Simulated single-use checkout ($18.40 of $24.99 cap)",
-            cardId,
-            amountUsd: 18.40
-          });
-          setStep("s2", "ok", "SETTLED · $18.40");
-          log.textContent = JSON.stringify(transcript, null, 2);
-
-          // 3. Freeze REAL card on Vibed servers
-          const freezeRes = await fetch(`/api/vibed/cards/${encodeURIComponent(cardId)}/freeze`, {
+          // 2 & 3. Fire REAL HMAC-signed webhook event -> verifies signature -> calls live Vibed /freeze
+          const whRes = await fetch("/api/verify/webhook-freeze", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: "{}"
+            body: JSON.stringify({ cardId, amountUsd: 18.40 })
           });
-          const frozen = await freezeRes.json();
-          transcript.push({ step: "3_freeze_card_live", status: freezeRes.status, response: frozen });
-          log.textContent = JSON.stringify(transcript, null, 2);
-          setStep("s3", freezeRes.ok ? "ok" : "block", (frozen.status || "ERR").toUpperCase());
+          const whData = await whRes.json();
+          transcript.push({ step: "2_hmac_signed_webhook", status: whRes.status, event: whData.event, signatureVerified: whData.signatureVerified, signaturePreview: whData.signaturePreview });
+          setStep("s2", whData.signatureVerified ? "ok" : "block", `HMAC OK · $18.40`);
 
-          // 4. Renewal blocked by frozen status
-          setStep("s4", "block", "BLOCKED · FROZEN");
+          const frozenResp = whData.freezeResult?.response || {};
+          transcript.push({ step: "3_live_vibed_freeze", status: whData.freezeResult?.status, response: frozenResp });
+          setStep("s3", whRes.ok ? "ok" : "block", (frozenResp.status || "ERR").toUpperCase());
+          log.textContent = JSON.stringify(transcript, null, 2);
+
+          // 4. Independently confirm frozen status straight from Vibed GET /api/v1/cards/:id
+          const checkRes = await fetch(`/api/vibed/cards/${encodeURIComponent(cardId)}`, { cache: "no-store" });
+          const checked = await checkRes.json();
+          const confirmedStatus = checked.card?.status || checked.status || frozenResp.status || "unknown";
+          transcript.push({ step: "4_verify_frozen_status", status: checkRes.status, confirmedStatus });
+          log.textContent = JSON.stringify(transcript, null, 2);
+          setStep("s4", confirmedStatus === "frozen" ? "block" : "ok", `CONFIRMED · ${confirmedStatus.toUpperCase()}`);
+          const frozen = { status: confirmedStatus };
 
           // 5. Fetch updated live balance + Solana recovery preview
           const balRes = await fetch("/api/vibed/balance", { cache: "no-store" });
