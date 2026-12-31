@@ -1,5 +1,7 @@
+﻿<p align="center"><img src="web/public/logo.jpg" alt="BurnerCard" width="112" /></p>
+
 <p align="center">
-  <img src="./web/public/logo.svg" width="76" height="76" alt="BurnerCard Logo" />
+  <img src="./web/public/logo.jpg" width="76" height="76" alt="BurnerCard Logo" />
 </p>
 
 <h1 align="center">BurnerCard</h1>
@@ -48,3 +50,5 @@ Open:
 ## License
 
 MIT
+
+
