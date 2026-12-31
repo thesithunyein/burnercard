@@ -52,7 +52,7 @@ export default {
         return env.ASSETS.fetch(new Request(new URL("/app.html", url.origin), request));
       }
       if (pathname === "/logo.png") { return env.ASSETS.fetch(new Request(new URL("/public/logo.png", url.origin), request)); }
-      if (pathname === "/logo.jpg" || pathname === "/logo.png") { return env.ASSETS.fetch(new Request(new URL("/public/logo.jpg", url.origin), request)); }
+      if (pathname === "/logo.jpg" || pathname === "/logo.png") { return env.ASSETS.fetch(new Request(new URL("/public/logo.png", url.origin), request)); }
       if (pathname === "/logo.svg") {
         return env.ASSETS.fetch(new Request(new URL("/public/logo.svg", url.origin), request));
       }
@@ -67,5 +67,6 @@ export default {
     }
   }
 };
+
 
 
