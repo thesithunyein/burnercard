@@ -200,11 +200,20 @@ export default {
         }
         if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
         const raw = await request.text();
+        let outBody = raw || "{}";
+        if (action === "topup") {
+          const parsed = raw ? JSON.parse(raw) : {};
+          const amt = Number(parsed.amount ?? parsed.amount_usd);
+          if (!Number.isFinite(amt) || amt < 5) {
+            return json({ error: "Minimum top-up amount is $5.00 USD." }, 400);
+          }
+          outBody = JSON.stringify({ amount: Number(amt.toFixed(2)) });
+        }
         const idem = request.headers.get("idempotency-key") || `bc_${crypto.randomUUID()}`;
         const r = await vibedFetch(env, `/api/v1/cards/${encodeURIComponent(cardId)}/${action}`, {
           method: "POST",
           headers: { "Idempotency-Key": idem },
-          body: raw || "{}"
+          body: outBody
         });
         return json(r.data, r.status);
       }
@@ -222,7 +231,13 @@ export default {
         const eventType = payload.eventType || payload.type || "card.charge.settled";
         const cardId = payload.cardId || payload.card_id || payload.data?.card_id || "unknown";
         const amountUsd = payload.amountUsd ?? payload.amount_usd ?? payload.amount ?? payload.data?.amount_usd ?? 0;
-        const shouldFreeze = eventType === "card.charge.settled" || eventType === "transaction.authorized";
+        const txStatus = String(payload.status || payload.data?.status || "").toLowerCase();
+        const isFailedTx = ["declined", "failed", "reversed", "cancelled", "canceled"].includes(txStatus);
+        const shouldFreeze = !isFailedTx && (
+          eventType === "card.charge.settled" ||
+          eventType === "transaction.authorized" ||
+          eventType === "card.transaction"
+        );
 
         let freezeResult = null;
         if (shouldFreeze && cardId !== "unknown" && (env.VIBED_API_KEY || "").trim()) {

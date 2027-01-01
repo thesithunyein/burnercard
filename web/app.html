@@ -1292,17 +1292,24 @@ html, body { max-width: 100%; overflow-x: clip; }
           const res = await fetch(`/api/vibed/cards/${encodeURIComponent(cur.id)}/topup`, {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ amount_usd: amount })
+            body: JSON.stringify({ amount: Number(amount.toFixed(2)) })
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-          cur.plannedCap = (cur.plannedCap || 0) + amount;
-          saveLocalState();
-          logActivity("Card topped up", `${cur.id} · +$${amount.toFixed(2)}`, cur.status.toUpperCase());
-          refreshStatus();
-          updateRecoveryPreview();
-          closeTopUpModal();
-          toast(`Added $${amount.toFixed(2)}`);
+          if (res.status === 202 || String(data.status || "").toLowerCase() === "processing") {
+            logActivity("Top-up processing", `${cur.id} · $${amount.toFixed(2)} pending`, "PROCESSING");
+            refreshStatus();
+            closeTopUpModal();
+            toast(`Top-up of $${amount.toFixed(2)} is processing`);
+          } else {
+            cur.plannedCap = (cur.plannedCap || 0) + amount;
+            saveLocalState();
+            logActivity("Card topped up", `${cur.id} · +$${amount.toFixed(2)}`, cur.status.toUpperCase());
+            refreshStatus();
+            updateRecoveryPreview();
+            closeTopUpModal();
+            toast(`Added $${amount.toFixed(2)}`);
+          }
         } catch (e) {
           if (err) err.textContent = e.message || "Top up failed. Please try again.";
         } finally {

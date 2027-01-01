@@ -307,7 +307,7 @@ html, body { max-width: 100%; overflow-x: clip; }
           const confirmedStatus = checked.card?.status || checked.status || frozenResp.status || "unknown";
           transcript.push({ step: "4_verify_frozen_status", status: checkRes.status, confirmedStatus });
           log.textContent = JSON.stringify(transcript, null, 2);
-          setStep("s4", confirmedStatus === "frozen" ? "block" : "ok", `CONFIRMED · ${confirmedStatus.toUpperCase()}`);
+          setStep("s4", confirmedStatus === "frozen" ? "ok" : "block", `CONFIRMED · ${confirmedStatus.toUpperCase()}`);
           const frozen = { status: confirmedStatus };
 
           // 5. Fetch updated live balance + Solana recovery preview
@@ -322,6 +322,14 @@ html, body { max-width: 100%; overflow-x: clip; }
           const destNote = dest ? ` → ${dest.slice(0, 6)}...${dest.slice(-4)}` : "";
           note.innerHTML = `<strong>Live sandbox flow passed.</strong> Issued <span class="mono">${cardId}</span>, froze live on Vibed servers (<span class="mono">status: "${frozen.status}"</span>), and verified residual recovery preview (<strong>$6.59 USDC</strong>${destNote}).`;
           
+        } catch (err) {
+          note.innerHTML = `<strong>Check stopped:</strong> ${String(err.message || err)}`;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Run full lifecycle (live sandbox)";
+        }
+      }
+
       async function inspectFrozenCard() {
         const log = document.getElementById("liveLog");
         const note = document.getElementById("summaryNote");
@@ -334,15 +342,6 @@ html, body { max-width: 100%; overflow-x: clip; }
           note.innerHTML = `<strong>Live check complete:</strong> <span class="mono">card_test_online_pumsyr1bp2</span> is currently <span class="mono">${st}</span> on Vibed servers.`;
         } catch (e) {
           log.textContent = "Unable to fetch card: " + String(e);
-        }
-      }
-
-      checkStatus();
-        } catch (err) {
-          note.innerHTML = `<strong>Check stopped:</strong> ${String(err.message || err)}`;
-        } finally {
-          btn.disabled = false;
-          btn.textContent = "Run full lifecycle (live sandbox)";
         }
       }
 
