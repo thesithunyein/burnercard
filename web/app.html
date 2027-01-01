@@ -497,7 +497,23 @@
         font-size: 13px; color: #065f46; display: flex; justify-content: space-between; align-items: center;
       }
 
-    </style>
+    
+/* mobile-polish-v1 */
+html, body { max-width: 100%; overflow-x: clip; }
+.meta-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) {
+  .meta-grid-2 { grid-template-columns: 1fr !important; }
+  main, .main, .content, .panel {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .topbar, .header, .page-head { flex-wrap: wrap; gap: 10px; }
+  #solAddress { min-width: 0 !important; width: 100% !important; }
+  input, select, button { max-width: 100%; }
+  .bottom-nav, .mobile-nav, nav.mobile { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+</style>
   </head>
   <body>
     <div class="shell">
@@ -721,7 +737,7 @@
                 Live runtime configuration fetched directly from <span class="mono">/api/status</span>.
               </p>
 
-              <div class="meta-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0">
+              <div class="meta-grid meta-grid-2" style="margin-top:0">
                 <div class="stat-box">
                   <div class="lbl">Provider mode</div>
                   <div class="val mono" id="setMode">—</div>

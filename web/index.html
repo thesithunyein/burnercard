@@ -1322,7 +1322,25 @@
       /* Clean subtle scroll offset for anchored sections */
       section[id] { scroll-margin-top: 76px; }
 
-    </style>
+    
+/* mobile-polish-v1 */
+html, body { max-width: 100%; overflow-x: clip; }
+img, svg, video, canvas { max-width: 100%; }
+@media (max-width: 640px) {
+  body { font-size: 15px; }
+  header, nav, .nav, .topbar { padding-left: 14px !important; padding-right: 14px !important; }
+  main, section, .container, .wrap, .hero, .footer-inner {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+  .hero h1, h1 { font-size: clamp(2rem, 8.5vw, 2.75rem) !important; line-height: 1.08 !important; }
+  .hero-actions, .cta-row, .btn-row { flex-wrap: wrap !important; }
+  .hero-actions a, .hero-actions button { width: 100%; justify-content: center; text-align: center; }
+  [style*="min-width"] { min-width: 0 !important; }
+  .compare-table, .table-wrap, table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .grid, .cards, .steps, .features, .stats, .footer-grid { grid-template-columns: 1fr !important; }
+}
+</style>
   </head>
   <body>
     <div class="scroll-progress" id="scrollBar" aria-hidden="true"></div>
