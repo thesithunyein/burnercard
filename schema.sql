@@ -34,3 +34,33 @@ CREATE TABLE IF NOT EXISTS recovery_events (
 
 CREATE INDEX IF NOT EXISTS idx_cards_wallet ON cards(wallet_address);
 CREATE INDEX IF NOT EXISTS idx_recovery_card ON recovery_events(card_id);
+
+
+CREATE TABLE IF NOT EXISTS payments (
+  payment_id TEXT PRIMARY KEY,
+  user_id TEXT,
+  card_id TEXT,
+  amount_usd REAL NOT NULL,
+  pay_amount REAL NOT NULL,
+  pay_currency TEXT NOT NULL DEFAULT 'USDC',
+  pay_network TEXT NOT NULL DEFAULT 'solana',
+  status TEXT NOT NULL DEFAULT 'waiting',
+  received_usdc REAL,
+  tx_signature TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  completed_at TEXT,
+  FOREIGN KEY (card_id) REFERENCES cards(id)
+);
+
+CREATE TABLE IF NOT EXISTS webhook_events (
+  event_id TEXT PRIMARY KEY,
+  event_type TEXT NOT NULL,
+  card_id TEXT,
+  payment_id TEXT,
+  signature_verified INTEGER NOT NULL DEFAULT 0,
+  action_taken TEXT NOT NULL DEFAULT 'none',
+  processed_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_payments_card ON payments(card_id);
+CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);

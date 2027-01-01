@@ -2,6 +2,24 @@
 
 
 // Lightweight in-memory per-IP rate limit (protects finite sandbox balance)
+// Bounded in-memory idempotency + sanitized recent webhook log (per Worker isolate)
+const processedWebhookIds = new Set();
+const recentWebhookEvents = [];
+function recordWebhookEvent(entry) {
+  recentWebhookEvents.unshift(entry);
+  if (recentWebhookEvents.length > 50) recentWebhookEvents.length = 50;
+}
+function markEventProcessed(eventKey) {
+  if (!eventKey) return true;
+  if (processedWebhookIds.has(eventKey)) return false;
+  processedWebhookIds.add(eventKey);
+  if (processedWebhookIds.size > 500) {
+    const first = processedWebhookIds.values().next().value;
+    processedWebhookIds.delete(first);
+  }
+  return true;
+}
+
 const issueBuckets = new Map();
 function checkIssueRateLimit(request, limit = 8, windowMs = 3600_000) {
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
@@ -218,6 +236,100 @@ export default {
         return json(r.data, r.status);
       }
 
+      // === Native Vibed USDC-on-Solana Payments (isolated, does not touch /topup or /freeze) ===
+      if (pathname === "/api/vibed/payments") {
+        if (request.method === "GET") {
+          const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 50)));
+          const r = await vibedFetch(env, `/api/v1/payments?limit=${limit}`);
+          return json(r.data, r.status);
+        }
+        if (request.method === "POST") {
+          if (!checkIssueRateLimit(request, 12)) {
+            return json({ error: "Rate limit reached. Try again later." }, 429);
+          }
+          const body = await request.json().catch(() => ({}));
+          const payType = body.type || (body.card_id ? "topup" : "card");
+          if (payType !== "topup" && payType !== "card") {
+            return json({ error: "type must be 'topup' or 'card'." }, 400);
+          }
+          const amountUsd = Number(body.amount_usd ?? body.amount);
+          const minAmt = payType === "card" ? 10 : 5;
+          if (!Number.isFinite(amountUsd) || amountUsd < minAmt) {
+            return json({ error: `Minimum amount_usd for ${payType} payment is $${minAmt.toFixed(2)}.` }, 400);
+          }
+          const payload = {
+            type: payType,
+            amount_usd: Number(amountUsd.toFixed(2))
+          };
+          if (payType === "topup") {
+            if (!body.card_id) return json({ error: "card_id is required for topup payment." }, 400);
+            payload.card_id = String(body.card_id).trim();
+          } else {
+            payload.card_type = body.card_type || "online";
+            if (body.name) payload.name = String(body.name).slice(0, 50);
+            if (body.email) payload.email = String(body.email).trim();
+          }
+          if (body.client_ref) payload.client_ref = String(body.client_ref).slice(0, 80);
+          const idem = request.headers.get("idempotency-key") || `pay_${crypto.randomUUID()}`;
+          const r = await vibedFetch(env, "/api/v1/payments", {
+            method: "POST",
+            headers: { "Idempotency-Key": idem },
+            body: JSON.stringify(payload)
+          });
+          return json(r.data, r.status);
+        }
+        return json({ error: "Method not allowed" }, 405);
+      }
+
+      const paymentIdMatch = pathname.match(/^\/api\/vibed\/payments\/([^/]+)$/);
+      if (paymentIdMatch) {
+        if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+        const paymentId = decodeURIComponent(paymentIdMatch[1]);
+        const r = await vibedFetch(env, `/api/v1/payments/${encodeURIComponent(paymentId)}`);
+        return json(r.data, r.status);
+      }
+
+      // === Sandbox-only simulation endpoints (strictly blocked on vbd_live_ keys) ===
+      const sbPayMatch = pathname.match(/^\/api\/vibed\/sandbox\/payments\/([^/]+)\/pay$/);
+      if (sbPayMatch) {
+        if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+        const apiKey = (env.VIBED_API_KEY || "").trim();
+        if (!apiKey.startsWith("vbd_test_")) {
+          return json({ error: "Sandbox payment simulation is disabled outside vbd_test_ mode." }, 403);
+        }
+        const paymentId = decodeURIComponent(sbPayMatch[1]);
+        const r = await vibedFetch(env, `/api/v1/sandbox/payments/${encodeURIComponent(paymentId)}/pay`, {
+          method: "POST",
+          body: "{}"
+        });
+        return json(r.data, r.status);
+      }
+
+      const sbTxMatch = pathname.match(/^\/api\/vibed\/sandbox\/cards\/([^/]+)\/transactions$/);
+      if (sbTxMatch) {
+        if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+        const apiKey = (env.VIBED_API_KEY || "").trim();
+        if (!apiKey.startsWith("vbd_test_")) {
+          return json({ error: "Sandbox transaction simulation is disabled outside vbd_test_ mode." }, 403);
+        }
+        const cardId = decodeURIComponent(sbTxMatch[1]);
+        const body = await request.json().catch(() => ({}));
+        const amountUsd = Number(body.amount_usd ?? body.amount ?? 12.5);
+        const merchant = String(body.merchant || "TEST MERCHANT").slice(0, 60);
+        const outcome = body.outcome === "declined" ? "declined" : "approved";
+        const r = await vibedFetch(env, `/api/v1/sandbox/cards/${encodeURIComponent(cardId)}/transactions`, {
+          method: "POST",
+          body: JSON.stringify({ amount_usd: Number(amountUsd.toFixed(2)), merchant, outcome })
+        });
+        return json(r.data, r.status);
+      }
+
+      // Read-only sanitized recent webhook log (for judge verification)
+      if (pathname === "/api/webhooks/recent") {
+        if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+        return json({ ok: true, count: recentWebhookEvents.length, events: recentWebhookEvents });
+      }
+
       // === Auto-freeze Webhook Handler ===
       if (pathname === "/api/webhooks/vibed") {
         if (request.method !== "POST") return json({ error: "Method not allowed. Use POST." }, 405);
@@ -228,11 +340,31 @@ export default {
           return json({ error: "Invalid webhook signature." }, 401);
         }
         const payload = rawBody ? JSON.parse(rawBody) : {};
-        const eventType = payload.eventType || payload.type || "card.charge.settled";
-        const cardId = payload.cardId || payload.card_id || payload.data?.card_id || "unknown";
-        const amountUsd = payload.amountUsd ?? payload.amount_usd ?? payload.amount ?? payload.data?.amount_usd ?? 0;
-        const txStatus = String(payload.status || payload.data?.status || "").toLowerCase();
+        const eventId = payload.id || null;
+        const eventType = request.headers.get("x-vibed-event") || payload.eventType || payload.type || "card.charge.settled";
+        const isTestWebhook = request.headers.get("x-vibed-test") === "1" || payload.livemode === false;
+        const paymentObj = payload.data?.payment || null;
+        const cardId = payload.cardId || payload.card_id || payload.data?.card_id || paymentObj?.card_id || "unknown";
+        const paymentId = paymentObj?.id || payload.data?.payment_id || null;
+        const amountUsd = payload.amountUsd ?? payload.amount_usd ?? payload.amount ?? payload.data?.amount_usd ?? paymentObj?.amount_usd ?? 0;
+        const txStatus = String(payload.status || payload.data?.status || payload.data?.outcome || "").toLowerCase();
         const isFailedTx = ["declined", "failed", "reversed", "cancelled", "canceled"].includes(txStatus);
+
+        const dedupeKey = eventId ? `${eventId}:${eventType}` : null;
+        const isFirstDelivery = markEventProcessed(dedupeKey);
+        if (!isFirstDelivery) {
+          return json({
+            ok: true,
+            duplicate: true,
+            eventId,
+            received: eventType,
+            cardId,
+            paymentId,
+            action: "none",
+            processedAt: new Date().toISOString()
+          });
+        }
+
         const shouldFreeze = !isFailedTx && (
           eventType === "card.charge.settled" ||
           eventType === "transaction.authorized" ||
@@ -243,23 +375,43 @@ export default {
         if (shouldFreeze && cardId !== "unknown" && (env.VIBED_API_KEY || "").trim()) {
           const fr = await vibedFetch(env, `/api/v1/cards/${encodeURIComponent(cardId)}/freeze`, {
             method: "POST",
-            headers: { "Idempotency-Key": `freeze_${cardId}_${eventType}` },
+            headers: { "Idempotency-Key": `freeze_${cardId}_${eventId || eventType}` },
             body: "{}"
           });
           freezeResult = { called: true, ok: fr.ok, status: fr.status, response: fr.data };
         }
 
-        return json({
+        const summary = {
           ok: true,
+          eventId,
           received: eventType,
+          source: signature ? "provider-signed" : "unsigned-local",
+          livemode: !isTestWebhook,
           cardId,
+          paymentId,
+          paymentStatus: paymentObj?.status || null,
           amountUsd,
+          txStatus: txStatus || null,
           action: shouldFreeze ? "freeze_card" : "none",
           freezeReason: shouldFreeze ? "Single-use payment completed" : null,
           provider: mode,
           freezeResult,
           processedAt: new Date().toISOString()
+        };
+        recordWebhookEvent({
+          eventId,
+          type: eventType,
+          source: summary.source,
+          livemode: summary.livemode,
+          cardId,
+          paymentId,
+          amountUsd,
+          txStatus: summary.txStatus,
+          action: summary.action,
+          freezeHttpStatus: freezeResult ? freezeResult.status : null,
+          processedAt: summary.processedAt
         });
+        return json(summary);
       }
 
       // === Static routes ===
