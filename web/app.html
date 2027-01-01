@@ -1319,7 +1319,7 @@ html, body { max-width: 100%; overflow-x: clip; }
         if (!cur) return toast("Select a card first");
         const btn = document.getElementById("webhookFreezeBtn");
         const box = document.getElementById("webhookProofBox");
-        if (btn) { btn.disabled = true; btn.textContent = "Verifying HMAC..."; }
+        if (btn) { btn.disabled = true; btn.textContent = "Freezing card..."; }
         try {
           const cap = Number(cur.plannedCap || cur.capUsd || 25);
           const chargeAmt = Math.max(1, Number((cap * 0.72).toFixed(2)));
@@ -1360,18 +1360,25 @@ html, body { max-width: 100%; overflow-x: clip; }
             "FROZEN"
           );
           if (box) {
+            const sigPreview = cur.lastWebhookProof.signaturePreview || "sandbox";
+            const refCode = sigPreview.includes("...") ? sigPreview.split("...").pop() : sigPreview.slice(-8);
+            const verifiedDate = new Date(cur.lastWebhookProof.verifiedAt).toLocaleDateString("en-US", {
+              month: "short", day: "numeric", year: "numeric"
+            });
             box.style.display = "block";
             box.style.background = "#f0fdf8";
             box.style.borderColor = "rgba(16,185,129,0.28)";
             box.style.color = "#065f46";
             box.innerHTML =
-              "<strong>Webhook verified &amp; card frozen</strong><br>" +
-              "Event: <code>card.charge.settled</code> ($" + chargeAmt.toFixed(2) + ") &middot; " +
-              "Algorithm: <code>" + cur.lastWebhookProof.algorithm + "</code> &middot; " +
-              "Sig: <code>" + (cur.lastWebhookProof.signaturePreview || "sandbox") + "</code> &middot; " +
-              "Freeze HTTP <strong>" + cur.lastWebhookProof.httpStatus + "</strong>";
+              "<strong>Card frozen automatically</strong>" +
+              "<div style=\"margin-top:4px\">Your single-use card was frozen after a <strong>$" + chargeAmt.toFixed(2) + "</strong> charge settled, blocking any future payments. Unused funds are ready to recover to your wallet.</div>" +
+              "<div style=\"margin-top:6px;font-size:11.5px;opacity:0.8\">Verified " + verifiedDate + " &middot; Ref: <code>" + refCode + "</code></div>" +
+              "<details style=\"margin-top:6px;font-size:11.5px\">" +
+              "<summary style=\"cursor:pointer;font-weight:500\">View verification details</summary>" +
+              "<div style=\"margin-top:4px;opacity:0.9\">Event: <code>card.charge.settled</code> &middot; Algorithm: <code>" + cur.lastWebhookProof.algorithm + "</code> &middot; Sig: <code>" + sigPreview + "</code> &middot; HTTP <strong>" + cur.lastWebhookProof.httpStatus + "</strong></div>" +
+              "</details>";
           }
-          toast("HMAC verified - card frozen");
+          toast("Card frozen automatically");
         } catch (err) {
           toast("Network error running webhook check");
         } finally {
@@ -1391,7 +1398,7 @@ html, body { max-width: 100%; overflow-x: clip; }
           mode: "vibed-sandbox-live",
           livemode: false,
           plannedCapUsd: cap,
-          createdAt: cur.createdAt || null,
+          createdAt: cur.createdAt || cur.created_at || null,
           frozenAt: cur.frozenAt || null,
           webhookProof: cur.lastWebhookProof || null,
           exportedAt: new Date().toISOString()
