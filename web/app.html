@@ -722,7 +722,10 @@ html, body { max-width: 100%; overflow-x: clip; }
                   <button class="btn btn-outline" type="button" onclick="copySelectedId()">Copy card ID</button>
                   <button class="btn btn-outline" type="button" onclick="topUpSelected()">Top up</button>
                   <button class="btn btn-outline" type="button" onclick="setView('recovery')">Recover balance</button>
+                  <button class="btn btn-outline" id="webhookFreezeBtn" type="button" onclick="runWebhookAutoFreeze()">Test auto-freeze webhook</button>
+                  <button class="btn btn-outline" id="receiptBtn" type="button" onclick="downloadCardReceipt()">Receipt JSON</button>
                 </div>
+                <div id="webhookProofBox" style="display:none;margin-top:12px;padding:12px 14px;border-radius:12px;background:#f0fdf8;border:1px solid rgba(16,185,129,0.28);font-size:12.5px;color:#065f46;line-height:1.5"></div>
                 <div class="tx-box">
                   <div class="tx-head">
                     <strong style="font-size:13.5px">Recent transactions</strong>
@@ -1310,6 +1313,103 @@ html, body { max-width: 100%; overflow-x: clip; }
 
       refreshStatus();
     
+            /* webhook-and-receipt-v1 */
+      async function runWebhookAutoFreeze() {
+        const cur = state.cards.find((c) => c.id === state.selectedId);
+        if (!cur) return toast("Select a card first");
+        const btn = document.getElementById("webhookFreezeBtn");
+        const box = document.getElementById("webhookProofBox");
+        if (btn) { btn.disabled = true; btn.textContent = "Verifying HMAC..."; }
+        try {
+          const cap = Number(cur.plannedCap || cur.capUsd || 25);
+          const chargeAmt = Math.max(1, Number((cap * 0.72).toFixed(2)));
+          const r = await fetch("/api/verify/webhook-freeze", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cardId: cur.id, amountUsd: chargeAmt })
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok || !data.ok) {
+            const msg = data.error || (data.freezeResult && JSON.stringify(data.freezeResult.response)) || ("HTTP " + r.status);
+            if (box) {
+              box.style.display = "block";
+              box.style.background = "#fef2f2";
+              box.style.borderColor = "rgba(239,68,68,0.28)";
+              box.style.color = "#991b1b";
+              box.textContent = "Webhook freeze check failed: " + msg;
+            }
+            toast("Webhook freeze failed");
+            return;
+          }
+          cur.status = "frozen";
+          cur.frozenAt = new Date().toISOString();
+          cur.lastWebhookProof = {
+            eventType: data.event && data.event.eventType,
+            amountUsd: data.event && data.event.amountUsd,
+            algorithm: data.signatureAlgorithm || "HMAC-SHA256",
+            signaturePreview: data.signaturePreview || "",
+            signatureVerified: Boolean(data.signatureVerified),
+            httpStatus: data.freezeResult ? data.freezeResult.status : r.status,
+            verifiedAt: new Date().toISOString()
+          };
+          saveLocalState();
+          renderCards();
+          logActivity(
+            "Auto-frozen via signed webhook",
+            cur.id + " | " + cur.lastWebhookProof.algorithm + " " + cur.lastWebhookProof.signaturePreview,
+            "FROZEN"
+          );
+          if (box) {
+            box.style.display = "block";
+            box.style.background = "#f0fdf8";
+            box.style.borderColor = "rgba(16,185,129,0.28)";
+            box.style.color = "#065f46";
+            box.innerHTML =
+              "<strong>Webhook verified &amp; card frozen</strong><br>" +
+              "Event: <code>card.charge.settled</code> ($" + chargeAmt.toFixed(2) + ") &middot; " +
+              "Algorithm: <code>" + cur.lastWebhookProof.algorithm + "</code> &middot; " +
+              "Sig: <code>" + (cur.lastWebhookProof.signaturePreview || "sandbox") + "</code> &middot; " +
+              "Freeze HTTP <strong>" + cur.lastWebhookProof.httpStatus + "</strong>";
+          }
+          toast("HMAC verified - card frozen");
+        } catch (err) {
+          toast("Network error running webhook check");
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = "Test auto-freeze webhook"; }
+        }
+      }
+
+      async function downloadCardReceipt() {
+        const cur = state.cards.find((c) => c.id === state.selectedId);
+        if (!cur) return toast("Select a card first");
+        const cap = Number(cur.plannedCap || cur.capUsd || 25);
+        const receipt = {
+          product: "BurnerCard",
+          cardId: cur.id,
+          label: cur.label || "Single-use card",
+          status: cur.status || "active",
+          mode: "vibed-sandbox-live",
+          livemode: false,
+          plannedCapUsd: cap,
+          createdAt: cur.createdAt || null,
+          frozenAt: cur.frozenAt || null,
+          webhookProof: cur.lastWebhookProof || null,
+          exportedAt: new Date().toISOString()
+        };
+        const text = JSON.stringify(receipt, null, 2);
+        try { await navigator.clipboard.writeText(text); } catch (_) {}
+        const blob = new Blob([text], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "burnercard-receipt-" + cur.id + ".json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast("Receipt JSON copied & downloaded");
+      }
+
       /* boot-load-local-v1 */
       loadLocalState();
       renderCards();
