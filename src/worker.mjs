@@ -354,7 +354,7 @@ export default {
         const txDir = String(txObj.direction || "").toLowerCase();
         const isFailedTx = ["declined", "failed", "reversed", "cancelled", "canceled"].includes(txStatus);
         const nonPurchaseTypes = ["topup", "top-up", "top_up", "load", "credit", "refund", "deposit", "funding", "reversal"];
-        const isNonPurchaseTx = nonPurchaseTypes.includes(txType) ||
+        const isNonPurchaseTx = txObj.is_credit === true || nonPurchaseTypes.includes(txType) ||
           txDir === "credit" ||
           /\b(top[\s_-]?up|initial load|card load|funding|deposit|refund|credit|revers)/i.test(txDesc);
 
