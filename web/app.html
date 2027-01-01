@@ -1079,10 +1079,6 @@ html, body { max-width: 100%; overflow-x: clip; }
           if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
           cur.plannedCap = (cur.plannedCap || 0) + amount;
           logActivity("Card topped up", `${cur.id} · +$${amount.toFixed(2)}`, cur.status.toUpperCase());
-          loadLocalState();
-      renderCards();
-      renderActivity();
-      if (state.selectedId && typeof loadSelectedTransactions === 'function') loadSelectedTransactions();
       refreshStatus();
           updateRecoveryPreview();
           toast(`Added $${amount.toFixed(2)}`);
@@ -1204,6 +1200,7 @@ html, body { max-width: 100%; overflow-x: clip; }
           };
           state.cards.unshift(cardObj);
           state.selectedId = cardObj.id;
+          saveLocalState();
           logActivity(`Issued ${label}`, cardObj.id, "ACTIVE");
           renderCards();
           const tb=document.getElementById("topbarNewBtn");if(tb)tb.style.display="none";
@@ -1312,6 +1309,14 @@ html, body { max-width: 100%; overflow-x: clip; }
       }
 
       refreshStatus();
+    
+      /* boot-load-local-v1 */
+      loadLocalState();
+      renderCards();
+      renderActivity();
+      if (state.selectedId && typeof loadSelectedTransactions === 'function') {
+        loadSelectedTransactions();
+      }
     </script>
   </body>
 </html>
