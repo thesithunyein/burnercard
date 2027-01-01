@@ -1945,8 +1945,18 @@ html, body {
         <div class="faq-list" id="faqList">
           <div class="faq-item open">
             <button class="faq-q" type="button" aria-expanded="true">
-              <span>How does auto-freeze stop free trial renewals?</span>
+              <span>What is BurnerCard?</span>
               <span class="faq-icon">−</span>
+            </button>
+            <div class="faq-a">
+              BurnerCard is a single-use virtual card built on Solana for free trials, unfamiliar stores, and one-off online checkouts. You issue a disposable card, fund the exact amount you need, and let a signed webhook freeze it automatically after the first settled charge so renewals cannot slip through.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">
+              <span>How does auto-freeze stop free trial renewals?</span>
+              <span class="faq-icon">+</span>
             </button>
             <div class="faq-a">
               The moment the first authorized charge settles, a signed webhook triggers a card freeze. Any future recurring attempt hits a frozen card number and declines with zero balance lost.
