@@ -1032,7 +1032,7 @@ html, body { max-width: 100%; overflow-x: clip; }
         if (!cur) return;
         const isActive = cur.status === "active";
         document.getElementById("vcId").textContent = cur.id;
-        document.getElementById("vcBadge").textContent = isActive ? "ACTIVE · AUTO-FREEZE ARMED" : "FROZEN · PROTECTED";
+        document.getElementById("vcBadge").textContent = isActive ? "ACTIVE" : "FROZEN · PROTECTED";
         const hrVal = document.getElementById("heroRecoverVal");
         if (hrVal) {
           const capNum = typeof cur.plannedCap === "number" ? cur.plannedCap : 0;
