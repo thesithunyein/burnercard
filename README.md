@@ -157,6 +157,41 @@ burnercard/
 | `card_test_online_pumsyr1bp2` | `online` | `$10.05` | `frozen` | Full HMAC-SHA256 webhook freeze + `GET /cards/:id` confirmation (`balance_usd: 959.80`) |
 | `card_test_online_htzbe5uy39` | `online` | `$25.00` local cap / `$18.00` test event | `frozen` | In-app `/app` **Test auto-freeze webhook** (`HMAC-SHA256`, `Sig: 767dd0c23a32...e0a12b08`, HTTP `200`) + downloadable Receipt JSON |
 
+## Verified Native USDC-on-Solana Payment Proof (Sandbox)
+
+BurnerCard integrates Vibed's native `POST /api/v1/payments` USDC-on-Solana invoice flow as an isolated checkout path (`Pay with USDC (Solana)` in `/app`), alongside the default prepaid-balance card flow.
+
+**Scope disclosure:** All IDs below were created in Vibed sandbox mode (`vbd_test_`, `livemode: false`, `pay_address: "SANDBOX-no-real-address"`). Vibed's documented payment response does not return an on-chain `tx_signature`, so the UI displays `Not returned by provider` rather than fabricating a Solana Explorer link.
+
+### End-to-End Lifecycle (`pay_test_27jvhobs7pil` -> `card_test_online_cfhbol2sqj`)
+
+| Step | Event / Action | Source | Result |
+| --- | --- | --- | --- |
+| 1. Card issued | `evt_test_og2v4zgi88wn` (`card.issued`) | `provider-signed` | `action: none` |
+| 2. Card loaded | `evt_test_34iapfqjco0x` (`topup.completed`, `$15`) | `provider-signed` | `action: none` |
+| 3. Funding credit | `evt_test_iiw8g19723jo` (`card.transaction`, `"top up"`, `$15`) | `provider-signed` | `action: none` (no premature freeze) |
+| 4. Payment settled | `evt_test_b1iez50ys4uz` (`payment.completed`, `pay_test_27jvhobs7pil`) | `provider-signed` | `action: none`, card `active`, balance `$15` |
+| 5. Declined purchase | `evt_test_f5qxzfttddsy` (`card.transaction`, `$4.50`, `declined`) | `provider-signed` | `action: none`, card stays `active` |
+| 6. Approved purchase | `evt_test_tc2xhcsxp3cu` (`card.transaction`, `$12.00`, `success`) | `provider-signed` | `action: freeze_card`, `freezeHttpStatus: 200`, balance `$3` |
+| 7. Second charge | `evt_test_h9b3joi9bmfa` (`card.transaction`, `$1.00`, `declined`) | `provider-signed` | Declined (`"Card frozen"`), balance stays `$3` |
+
+### UI Checkout Modal Proof (`pay_test_eev64kz7vp91` -> `card_test_online_7zulllgrml`)
+
+- Created via `https://burnercard.sithunyein.com/app` (`Pay with USDC (Solana)` modal): `$15.00 USD` card limit, `25.72 USDC (solana)` invoice, `livemode: false`.
+- After sandbox payment completion (`received_usdc: 25.72`), card `card_test_online_7zulllgrml` issued with `status: active`, `frozen: false`, `balance_usd: 15`.
+
+### New Live Endpoints
+
+- `POST /api/vibed/payments` and `GET /api/vibed/payments` (create and list native USDC-on-Solana payment invoices)
+- `GET /api/vibed/payments/:id` (poll invoice status: `waiting`, `paid`, `processing`, `completed`, `failed`, `expired`, `underpaid`)
+- `POST /api/vibed/sandbox/payments/:id/pay` (strictly blocked with HTTP `403` outside `vbd_test_` mode)
+- `POST /api/vibed/sandbox/cards/:id/transactions` (strictly blocked with HTTP `403` outside `vbd_test_` mode)
+- `GET /api/webhooks/recent` (sanitized recent webhook log for verification)
+
+### Webhook Guard Fix Caught by Live Testing
+
+Live sandbox testing revealed Vibed emits a `card.transaction` event with `is_credit: true` and `merchant: "Top up"` when funding a card. `src/worker.mjs` now skips auto-freeze whenever `is_credit === true`, `type`/`description` indicates a non-purchase credit or top-up, or `status` is `declined`/`failed`/`reversed`/`cancelled`/`canceled`. Deployed Worker version: `b2001111-79fa-4618-824f-567677689014`.
+
 ## Live Server-Side API Routes
 
 - `GET /api/status`: runtime mode, secret configuration flags, and live Vibed sandbox balance
@@ -182,7 +217,7 @@ burnercard/
 Requires **Node.js 20+**. Zero external npm dependencies are required to run or test.
 
 ```bash
-# Run all 9 unit tests
+# Run all 16 unit tests (9 core + 7 payments/webhook)
 npm test
 
 # Start local dev server
