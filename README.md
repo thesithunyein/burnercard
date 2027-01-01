@@ -5,7 +5,7 @@
 <h1 align="center">BurnerCard</h1>
 
 <p align="center">
-  <strong>Exact USDC amount, one charge only, auto-freeze the instant it settles, unused funds recovered automatically.</strong>
+  <strong>Single-use virtual cards on Solana: issue a card, fund an exact amount, auto-freeze on the first settled charge, and preview recoverable unused balance.</strong>
 </p>
 
 <p align="center">
@@ -30,8 +30,8 @@
 
 | Link | What it checks |
 | :--- | :--- |
-| **[burnercard.sithunyein.com/verify](https://burnercard.sithunyein.com/verify)** | One-click live sandbox check: issues a real `type: "online"` card, fires an **HMAC-SHA256 signed** `card.charge.settled` webhook to freeze it live on Vibed servers, and confirms `status: "frozen"` via `GET /api/v1/cards/:id`. |
-| **[burnercard.sithunyein.com/app](https://burnercard.sithunyein.com/app)** | Commercial card workspace with persistent `localStorage` state, ISO `1.586:1` card face, live card issue/top-up/freeze/unfreeze/transactions, in-app **Test auto-freeze webhook** with collapsible HMAC verification details, **Receipt JSON** export, and Phantom Devnet ownership check. |
+| **[burnercard.sithunyein.com/verify](https://burnercard.sithunyein.com/verify)** | One-click live sandbox check: issues a real `type: "online"` card, runs an internally signed **HMAC-SHA256** test webhook to freeze it live on Vibed servers, and confirms `status: "frozen"` via `GET /api/v1/cards/:id`. |
+| **[burnercard.sithunyein.com/app](https://burnercard.sithunyein.com/app)** | Card workspace with persistent `localStorage` state, ISO `1.586:1` card face, custom **Top up card** modal (`{ amount }`, `$5.00` minimum, HTTP `202 Processing` handling), centered **Card frozen automatically** modal with clickable `i` info icon for HMAC proof details, **Receipt JSON** export, and Phantom Devnet ownership check. |
 | **[burnercard.sithunyein.com/api/status](https://burnercard.sithunyein.com/api/status)** | Live runtime JSON (`mode: "vibed-sandbox-live"`, `apiKeyConfigured: true`, `webhookConfigured: true`, live sandbox balance). |
 | **Frozen live proof IDs** | `card_test_online_tsyq12n77p` · `card_test_online_glixidb8dq` · `card_test_online_pumsyr1bp2` · `card_test_online_htzbe5uy39` (`livemode: false`) |
 
@@ -39,16 +39,16 @@
 
 **BurnerCard** is a single-use virtual card experience built on **Solana** for the **Vibed Cards Hackathon** (`Cards` primary track, `Bring Users to Solana` secondary track).
 
-Instead of handing out your primary debit or credit card to free trials, unfamiliar stores, or one-off SaaS checkouts, you mint a disposable virtual card locked to an exact USDC cap. The moment the first payment settles, an HMAC-SHA256-verified webhook freezes the card automatically, blocks every future renewal attempt, and makes every unused cent recoverable back to your wallet.
+Instead of handing out your primary debit or credit card to free trials, unfamiliar stores, or one-off SaaS checkouts, you issue a disposable virtual card and fund it via top-up (`{ amount }`, `$5.00` minimum). When the first settled payment arrives, the HMAC-SHA256-verified webhook handler freezes the card live on Vibed servers to block future renewals, while unused funds are earmarked for recovery back to your wallet (mainnet USDC transfers remain paused while `livemode: false`).
 
 ## Problem, Why, Who, and What
 
 | Dimension | Detail |
 | :--- | :--- |
 | **Problem** | Free trials silently convert into recurring charges, unfamiliar checkouts leak card numbers, and users lose track of idle funds sitting across disposable or per-subscription cards. |
-| **Why BurnerCard** | Unlike generic spend guards or manual per-subscription cards that require users to remember to freeze or withdraw, BurnerCard enforces a strict **single-charge lifecycle**: exact cap, one settled payment, instant webhook auto-freeze, and automatic unused-balance recovery. |
-| **Who It's For** | Everyday shoppers trying new online merchants, developers testing paid APIs and SaaS trials, and crypto-native users bridging USDC onto Solana for safe real-world spending. |
-| **What It Ships** | A live Cloudflare Workers web app (`https://burnercard.sithunyein.com`), a zero-login `/app` virtual card dashboard, an honest `/api/status` health endpoint, a live Vibed Cards Sandbox API proxy (`vbd_test_`), an HMAC-SHA256 webhook processor (`POST /api/webhooks/vibed`), downloadable JSON receipts, and a `9/9` passing Node test suite. |
+| **Why BurnerCard** | Unlike generic spend guards or manual per-subscription cards that require users to remember to freeze or withdraw, BurnerCard focuses on a strict **single-charge lifecycle**: issue card, top up exact amount, auto-freeze on settled charge webhook, and track unused balance for recovery. |
+| **Who It's For** | Everyday shoppers trying new online merchants, developers testing paid APIs and SaaS trials, and crypto-native users exploring USDC spending on Solana. |
+| **What It Ships** | A live Cloudflare Workers web app (`https://burnercard.sithunyein.com`), a zero-login `/app` virtual card dashboard, an honest `/api/status` health endpoint, a live Vibed Cards Sandbox API proxy (`vbd_test_`), an HMAC-SHA256 webhook handler (`POST /api/webhooks/vibed`), downloadable JSON receipts, and a `9/9` passing Node test suite. |
 
 ## Honest Integration Status
 
@@ -57,11 +57,12 @@ BurnerCard reports its runtime mode transparently at `GET /api/status` so judges
 | Capability | Current Status | Notes |
 | :--- | :--- | :--- |
 | Landing UI, `/app` Dashboard & `/verify` | **Live** | Deployed on Cloudflare Workers at `burnercard.sithunyein.com` |
-| Vibed Cards Sandbox API (`vbd_test_`) | **Live (Sandbox)** | Connected via Cloudflare secrets (`apiKeyConfigured: true`, `livemode: false`); live cards issued and frozen on Vibed servers |
-| HMAC-SHA256 Webhook Handler (`POST /api/webhooks/vibed`) | **Live** | Strictly verifies `x-vibed-signature` using `VIBED_WEBHOOK_SECRET` and triggers live `/freeze` |
-| In-App Auto-Freeze Check & Receipt Export | **Live** | User-facing freeze notification with collapsible HMAC proof details and downloadable `burnercard-receipt-<cardId>.json` |
-| Exact-limit Issuance, Charge, Freeze & Recovery Logic | **Live** | Covered by `9/9` passing unit tests in `tests/burnercard.test.mjs` |
-| Honest Mode Reporting (`GET /api/status`) | **Live** | Reports `runtime: "cloudflare-workers"`, `mode: "vibed-sandbox-live"`, and live sandbox balance |
+| Vibed Cards Sandbox API (`vbd_test_`) | **Live (Sandbox)** | Connected via Cloudflare secrets (`apiKeyConfigured: true`, `livemode: false`); live cards issued, funded via `/topup`, and frozen on Vibed servers |
+| Top-Up Proxy (`POST /api/vibed/cards/:id/topup`) | **Live (Sandbox)** | Normalizes payload to the documented `{ amount }` field (`$5.00` minimum) and handles HTTP `202 Processing` without prematurely marking the card funded |
+| Provider Webhook Handler (`POST /api/webhooks/vibed`) | **Live** | Strictly verifies `x-vibed-signature` (HMAC-SHA256) against the raw body; handles `card.transaction`, `card.charge.settled`, and `transaction.authorized` while ignoring `declined`, `failed`, `reversed`, or canceled statuses |
+| Self-Signed Lifecycle Test (`POST /api/verify/webhook-freeze`) | **Live (Test Path)** | Generates and verifies an internal HMAC-SHA256 test event locally, then calls Vibed's live `/freeze` endpoint; clearly distinct from provider-signed purchase webhooks |
+| In-App Freeze Modal & Receipt Export | **Live** | Centered **Card frozen automatically** modal with clickable `i` info icon for proof details and downloadable `burnercard-receipt-<cardId>.json` |
+| Planned Cap Tracking & Unused-Balance Recovery | **Sandbox Preview** | `plannedCap` is tracked locally in `/app` (`localStorage`); mainnet Solana USDC funding (`POST /api/v1/payments`) and automated on-chain recovery transfers are not yet live while `livemode: false` |
 | Multi-user Database Persistence | **Schema Ready** | Browser `localStorage` persistence is live in `/app`; `schema.sql` is ready to bind to Cloudflare D1 (`burnercard-db`) |
 
 ## 60-Second Judge Script
@@ -69,9 +70,9 @@ BurnerCard reports its runtime mode transparently at `GET /api/status` so judges
 1. Open **[burnercard.sithunyein.com/verify](https://burnercard.sithunyein.com/verify)** for the one-click server-side lifecycle test.
 2. Open **[burnercard.sithunyein.com/app](https://burnercard.sithunyein.com/app)** (zero login required).
 3. Issue a single-use virtual card and refresh the page to confirm persistence.
-4. Click **Test auto-freeze webhook** to run a signed `card.charge.settled` webhook that freezes the card live on Vibed servers.
-5. Expand **View verification details** inside the freeze notification to inspect the event, algorithm, signature preview, and HTTP `200` status.
-6. Click **Receipt JSON** to download or copy the signed verification receipt.
+4. Click **Top up** to inspect the custom modal (`$5 / $10 / $25 / $50` presets, `{ amount }` payload, HTTP `202 Processing` handling).
+5. Click **Test auto-freeze webhook** to run an internally signed `card.charge.settled` event that freezes the card live on Vibed servers.
+6. Click the **`i` info icon** inside the centered freeze modal to inspect the event, algorithm, signature preview, and HTTP `200` status, or click **Receipt JSON** to download the receipt.
 7. Optionally verify the live API status endpoint directly:
    ```bash
    curl -s https://burnercard.sithunyein.com/api/status
@@ -84,13 +85,13 @@ flowchart LR
     U["User / Judge Browser"] --> CF["Cloudflare Workers Edge (burnercard.sithunyein.com)"]
     CF --> ASSETS["Static Assets (web/index.html, web/app.html, web/verify.html, logo.jpg)"]
     CF --> STATUS["GET /api/status"]
-    CF --> WH["POST /api/webhooks/vibed"]
-    CF --> VTEST["POST /api/verify/webhook-freeze"]
+    CF --> WH["POST /api/webhooks/vibed (provider-signed)"]
+    CF --> VTEST["POST /api/verify/webhook-freeze (self-signed test)"]
     V["Vibed Cards Sandbox API (vbd_test_)"] -->|"x-vibed-signature (HMAC-SHA256)"| WH
     WH --> CORE["src/core.mjs (Cap, Auto-Freeze & Recovery Rules)"]
     VTEST --> CORE
     CORE -->|"POST /api/v1/cards/:id/freeze"| V
-    CORE -->|"Unused USDC earmarked"| W["Solana Wallet"]
+    CORE -->|"Recovery preview (sandbox)"| W["Solana Wallet"]
 ```
 
 ## Single-Use Card Lifecycle
@@ -100,17 +101,19 @@ sequenceDiagram
     participant User as User (Solana Wallet)
     participant App as BurnerCard (/app)
     participant Edge as Worker (src/worker.mjs)
-    participant Merchant as Merchant Checkout
+    participant Vibed as Vibed Sandbox API
 
-    User->>App: Set exact USDC cap (e.g. $25.00)
-    App-->>User: Single-use virtual card issued (Active)
-    User->>Merchant: Pay once ($18.00)
-    Merchant->>Edge: POST /api/webhooks/vibed (card.charge.settled)
-    Edge->>Edge: Verify HMAC-SHA256 signature
-    Edge-->>App: Freeze card live (HTTP 200)
-    Merchant->>App: Recurring renewal attempt
-    App-->>Merchant: DECLINED (card frozen)
-    App-->>User: Export receipt JSON & recover unused USDC
+    User->>App: Issue online card
+    App->>Edge: POST /api/vibed/cards ({ type: "online" })
+    Edge->>Vibed: Create card (active)
+    User->>App: Top up card (e.g. $25.00)
+    App->>Edge: POST /api/vibed/cards/:id/topup ({ amount: 25 })
+    Edge->>Vibed: Fund card (handles 202 Processing)
+    Vibed->>Edge: POST /api/webhooks/vibed (card.transaction)
+    Edge->>Edge: Verify HMAC-SHA256 raw-body signature
+    Edge->>Vibed: POST /api/v1/cards/:id/freeze (skip if declined/failed)
+    Edge-->>App: Card frozen (HTTP 200)
+    App-->>User: Show freeze modal, Receipt JSON & recovery preview
 ```
 
 ## Project Structure
@@ -129,7 +132,7 @@ burnercard/
 │   └── burnercard.test.mjs     # 9 unit tests (node --test)
 ├── web/
 │   ├── index.html              # Commercial landing page
-│   ├── app.html                # Card workspace (/app) with webhook proof & receipt export
+│   ├── app.html                # Card workspace (/app) with custom top-up & freeze modals
 │   ├── verify.html             # One-click live sandbox verifier (/verify)
 │   └── public/
 │       ├── logo.jpg            # Brand mark
@@ -147,12 +150,12 @@ burnercard/
 
 ## Verified Live Test Cards (Frozen on Vibed Servers)
 
-| Card ID | Type | Cap / Charge | Final Status | Proof |
+| Card ID | Type | Cap / Event | Final Status | Proof |
 | :--- | :--- | :--- | :--- | :--- |
 | `card_test_online_tsyq12n77p` | `online` | `$10.05` | `frozen` | CLI issue + live freeze (`balance_usd: 979.90`) |
 | `card_test_online_glixidb8dq` | `online` | `$10.05` | `frozen` | Browser `/verify` run (HTTP `201`, `balance_usd: 969.85`) |
 | `card_test_online_pumsyr1bp2` | `online` | `$10.05` | `frozen` | Full HMAC-SHA256 webhook freeze + `GET /cards/:id` confirmation (`balance_usd: 959.80`) |
-| `card_test_online_htzbe5uy39` | `online` | `$25.00` cap / `$18.00` event | `frozen` | In-app `/app` **Test auto-freeze webhook** (`HMAC-SHA256`, `Sig: 767dd0c23a32...e0a12b08`, HTTP `200`) + downloadable Receipt JSON |
+| `card_test_online_htzbe5uy39` | `online` | `$25.00` local cap / `$18.00` test event | `frozen` | In-app `/app` **Test auto-freeze webhook** (`HMAC-SHA256`, `Sig: 767dd0c23a32...e0a12b08`, HTTP `200`) + downloadable Receipt JSON |
 
 ## Live Server-Side API Routes
 
@@ -161,15 +164,16 @@ burnercard/
 - `GET /api/vibed/cards`: list sandbox cards
 - `GET /api/vibed/cards/:id`: fetch live card status directly from Vibed
 - `POST /api/vibed/cards`: issue a `type: "online"` card (rate-limited: `8`/hr per IP, `Idempotency-Key` safe)
-- `POST /api/vibed/cards/:id/topup`: top up exact USD amount (`>= $5`)
+- `POST /api/vibed/cards/:id/topup`: normalizes `{ amount }` (minimum `$5.00`), forwards to Vibed, and preserves HTTP `202 Processing`
 - `POST /api/vibed/cards/:id/freeze` & `/unfreeze`: live server-side freeze/unfreeze
 - `GET /api/vibed/cards/:id/transactions`: live card transaction history
-- `POST /api/verify/webhook-freeze`: triggers an HMAC-SHA256 signed `card.charge.settled` event into the live freeze flow (rate-limited: `20`/hr per IP)
-- `POST /api/webhooks/vibed`: verifies HMAC signature and calls live Vibed `/freeze`
+- `POST /api/verify/webhook-freeze`: triggers an internally signed HMAC-SHA256 `card.charge.settled` test event into the live freeze flow (rate-limited: `20`/hr per IP)
+- `POST /api/webhooks/vibed`: verifies provider `x-vibed-signature` on raw body, handles `card.transaction` / `card.charge.settled` / `transaction.authorized` (ignoring failed/declined statuses), and calls live Vibed `/freeze`
 
 ## Production Readiness (Mainnet Path)
 
-- **Zero-code mainnet switch:** swap `vbd_test_` for `vbd_live_` in Cloudflare secrets (`VIBED_API_KEY`).
+- **Mainnet key switch:** swap `vbd_test_` for `vbd_live_` in Cloudflare secrets (`VIBED_API_KEY`).
+- **Solana funding path:** integrate Vibed's `POST /api/v1/payments` for USDC-on-Solana checkout before card issuance.
 - **Database schema included:** `schema.sql` provides ready-to-bind **Cloudflare D1** tables (`wallets`, `cards`, `recovery_events`).
 - **Wallet auth:** Phantom `signMessage` ownership verification built into `/app` Recovery (no email/password required).
 
