@@ -349,12 +349,14 @@ export default {
         const amountUsd = payload.amountUsd ?? payload.amount_usd ?? payload.amount ?? payload.data?.amount_usd ?? paymentObj?.amount_usd ?? 0;
         const txObj = payload.data?.transaction || payload.data || payload;
         const txStatus = String(payload.status || txObj.status || txObj.outcome || "").toLowerCase();
-        const txType = String(txObj.type || payload.tx_type || "").toLowerCase();
-        const txDesc = String(txObj.description || txObj.merchant || payload.merchant || "").toLowerCase();
+        const txType = String(txObj.type || txObj.tx_type || txObj.kind || payload.tx_type || "").toLowerCase();
+        const txDesc = String(txObj.description || txObj.merchant || payload.description || payload.merchant || "").toLowerCase();
+        const txDir = String(txObj.direction || "").toLowerCase();
         const isFailedTx = ["declined", "failed", "reversed", "cancelled", "canceled"].includes(txStatus);
         const nonPurchaseTypes = ["topup", "top-up", "top_up", "load", "credit", "refund", "deposit", "funding", "reversal"];
         const isNonPurchaseTx = nonPurchaseTypes.includes(txType) ||
-          /\b(top[\s-]?up|initial load|card load|funding|deposit|refund|credit)\b/i.test(txDesc);
+          txDir === "credit" ||
+          /\b(top[\s_-]?up|initial load|card load|funding|deposit|refund|credit|revers)/i.test(txDesc);
 
         const dedupeKey = eventId ? `${eventId}:${eventType}` : null;
         const isFirstDelivery = markEventProcessed(dedupeKey);
@@ -415,6 +417,7 @@ export default {
           txStatus: summary.txStatus,
           txType: txType || null,
           description: txDesc ? txDesc.slice(0, 60) : null,
+          payloadKeys: Object.keys(txObj).slice(0, 15),
           action: summary.action,
           freezeHttpStatus: freezeResult ? freezeResult.status : null,
           processedAt: summary.processedAt
