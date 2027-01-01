@@ -692,6 +692,88 @@ html, body { max-width: 100%; overflow-x: clip; }
       .bc-btn-pine { background: var(--pine, #162A22); color: #fff; border: 1px solid var(--pine, #162A22); }
       .bc-btn-pine:hover { opacity: 0.94; }
       .bc-btn-pine:disabled { opacity: 0.6; cursor: not-allowed; }
+
+      /* Freeze Notification Modal */
+      .bc-freeze-card { text-align: center; padding: 26px 22px 22px; }
+      .bc-freeze-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background: #ecfdf5;
+        color: #059669;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 14px;
+        box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.1);
+      }
+      .bc-freeze-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--ink, #14221C);
+        letter-spacing: -0.02em;
+        margin: 0 0 8px;
+      }
+      .bc-freeze-body {
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: var(--muted, #5b6f66);
+        margin: 0 auto 14px;
+        max-width: 320px;
+      }
+      .bc-freeze-body strong { color: var(--ink, #14221C); }
+      .bc-freeze-meta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--muted, #5b6f66);
+        margin-bottom: 14px;
+      }
+      .bc-info-btn {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 1px solid rgba(20, 34, 28, 0.22);
+        background: #fff;
+        color: var(--ink, #14221C);
+        font: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+        transition: all 0.12s ease;
+      }
+      .bc-info-btn:hover, .bc-info-btn.active {
+        background: var(--pine, #162A22);
+        color: #fff;
+        border-color: var(--pine, #162A22);
+      }
+      .bc-freeze-details {
+        display: none;
+        text-align: left;
+        background: #F9F9F6;
+        border: 1px solid var(--border, rgba(20, 34, 28, 0.1));
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 11.5px;
+        line-height: 1.6;
+        color: var(--muted, #5b6f66);
+        margin-bottom: 16px;
+      }
+      .bc-freeze-details.open { display: block; }
+      .bc-freeze-details code { color: var(--ink, #14221C); }
+      .bc-freeze-actions {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+      }
+      .bc-freeze-actions .btn { min-width: 112px; }
 </style>
   </head>
   <body>
@@ -1507,26 +1589,36 @@ html, body { max-width: 100%; overflow-x: clip; }
             cur.id + " | " + cur.lastWebhookProof.algorithm + " " + cur.lastWebhookProof.signaturePreview,
             "FROZEN"
           );
-          if (box) {
-            const sigPreview = cur.lastWebhookProof.signaturePreview || "sandbox";
-            const refCode = sigPreview.includes("...") ? sigPreview.split("...").pop() : sigPreview.slice(-8);
-            const verifiedDate = new Date(cur.lastWebhookProof.verifiedAt).toLocaleDateString("en-US", {
-              month: "short", day: "numeric", year: "numeric"
-            });
-            box.style.display = "block";
-            box.style.background = "#f0fdf8";
-            box.style.borderColor = "rgba(16,185,129,0.28)";
-            box.style.color = "#065f46";
-            box.innerHTML =
-              "<strong>Card frozen automatically</strong>" +
-              "<div style=\"margin-top:4px\">Your single-use card was frozen after a <strong>$" + chargeAmt.toFixed(2) + "</strong> charge settled, blocking any future payments. Unused funds are ready to recover to your wallet.</div>" +
-              "<div style=\"margin-top:6px;font-size:11.5px;opacity:0.8\">Verified " + verifiedDate + " &middot; Ref: <code>" + refCode + "</code></div>" +
-              "<details style=\"margin-top:6px;font-size:11.5px\">" +
-              "<summary style=\"cursor:pointer;font-weight:500\">View verification details</summary>" +
-              "<div style=\"margin-top:4px;opacity:0.9\">Event: <code>card.charge.settled</code> &middot; Algorithm: <code>" + cur.lastWebhookProof.algorithm + "</code> &middot; Sig: <code>" + sigPreview + "</code> &middot; HTTP <strong>" + cur.lastWebhookProof.httpStatus + "</strong></div>" +
-              "</details>";
+          if (box) { box.style.display = "none"; }
+          const sigPreview = cur.lastWebhookProof.signaturePreview || "sandbox";
+          const refCode = sigPreview.includes("...") ? sigPreview.split("...").pop() : sigPreview.slice(-8);
+          const verifiedDate = new Date(cur.lastWebhookProof.verifiedAt).toLocaleDateString("en-US", {
+            month: "short", day: "numeric", year: "numeric"
+          });
+          const fBody = document.getElementById("freezeModalBody");
+          const fMeta = document.getElementById("freezeModalMeta");
+          const fDet = document.getElementById("freezeModalDetails");
+          const fBtn = document.getElementById("freezeInfoBtn");
+          if (fBody) {
+            fBody.innerHTML =
+              "Your single-use card was frozen after a <strong>$" + chargeAmt.toFixed(2) +
+              "</strong> charge settled, blocking any future payments. Unused funds are ready to recover to your wallet.";
           }
-          toast("Card frozen automatically");
+          if (fMeta) {
+            fMeta.innerHTML = "Verified " + verifiedDate + " &middot; Ref: <code>" + refCode + "</code>";
+          }
+          if (fDet) {
+            fDet.classList.remove("open");
+            fDet.innerHTML =
+              "<div><strong>Event:</strong> <code>card.charge.settled</code></div>" +
+              "<div><strong>Algorithm:</strong> <code>" + cur.lastWebhookProof.algorithm + "</code></div>" +
+              "<div><strong>Signature:</strong> <code>" + sigPreview + "</code></div>" +
+              "<div><strong>Status:</strong> HTTP <strong>" + cur.lastWebhookProof.httpStatus + "</strong></div>";
+          }
+          if (fBtn) fBtn.classList.remove("active");
+          const fModal = document.getElementById("freezeModal");
+          if (fModal) fModal.classList.add("open");
+                    toast("Card frozen automatically");
         } catch (err) {
           toast("Network error running webhook check");
         } finally {
@@ -1572,7 +1664,22 @@ html, body { max-width: 100%; overflow-x: clip; }
       if (state.selectedId && typeof loadSelectedTransactions === 'function') {
         loadSelectedTransactions();
       }
-    </script>
+    
+      function closeFreezeModal() {
+        const m = document.getElementById("freezeModal");
+        if (m) m.classList.remove("open");
+      }
+      function toggleFreezeDetails() {
+        const d = document.getElementById("freezeModalDetails");
+        const b = document.getElementById("freezeInfoBtn");
+        if (!d) return;
+        const open = d.classList.toggle("open");
+        if (b) b.classList.toggle("active", open);
+      }
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeFreezeModal();
+      });
+</script>
   
     <div id="topUpModal" class="bc-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="topUpModalTitle" onclick="if(event.target===this)closeTopUpModal()">
       <div class="bc-modal">
@@ -1598,6 +1705,28 @@ html, body { max-width: 100%; overflow-x: clip; }
         <div class="bc-modal-actions">
           <button type="button" class="btn btn-outline" onclick="closeTopUpModal()">Cancel</button>
           <button type="button" class="btn bc-btn-pine" id="topUpConfirmBtn" onclick="confirmTopUpModal()">Add funds</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="freezeModal" class="bc-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="freezeModalTitle" onclick="if(event.target===this)closeFreezeModal()">
+      <div class="bc-modal bc-freeze-card">
+        <div class="bc-freeze-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <h3 class="bc-freeze-title" id="freezeModalTitle">Card frozen automatically</h3>
+        <p class="bc-freeze-body" id="freezeModalBody">Your single-use card was frozen after a charge settled, blocking any future payments. Unused funds are ready to recover to your wallet.</p>
+        <div class="bc-freeze-meta">
+          <span id="freezeModalMeta">Verified</span>
+          <button type="button" class="bc-info-btn" id="freezeInfoBtn" title="View verification details" aria-label="View verification details" onclick="toggleFreezeDetails()">i</button>
+        </div>
+        <div class="bc-freeze-details" id="freezeModalDetails"></div>
+        <div class="bc-freeze-actions">
+          <button type="button" class="btn btn-outline" onclick="downloadCardReceipt()">Receipt JSON</button>
+          <button type="button" class="btn bc-btn-pine" onclick="closeFreezeModal()">Done</button>
         </div>
       </div>
     </div>
