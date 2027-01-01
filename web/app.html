@@ -592,6 +592,106 @@ html, body { max-width: 100%; overflow-x: clip; }
     letter-spacing: 0.05em !important;
   }
 }
+
+      /* Top Up Modal */
+      .bc-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(19, 37, 30, 0.48);
+        backdrop-filter: blur(4px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 1200;
+      }
+      .bc-modal-backdrop.open { display: flex; }
+      .bc-modal {
+        width: 100%;
+        max-width: 390px;
+        background: var(--surface, #fff);
+        border: 1px solid var(--border, rgba(20, 34, 28, 0.1));
+        border-radius: var(--radius, 16px);
+        box-shadow: 0 24px 60px rgba(19, 37, 30, 0.22);
+        padding: 20px;
+        color: var(--ink, #14221C);
+      }
+      .bc-modal-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .bc-modal-title { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+      .bc-modal-sub { font-size: 12.5px; color: var(--muted, #5b6f66); margin-top: 3px; }
+      .bc-modal-close {
+        border: 0;
+        background: transparent;
+        color: var(--muted, #5b6f66);
+        font-size: 20px;
+        line-height: 1;
+        cursor: pointer;
+        padding: 4px 6px;
+        border-radius: 8px;
+      }
+      .bc-modal-close:hover { background: rgba(20, 34, 28, 0.06); color: var(--ink, #14221C); }
+      .bc-presets {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .bc-preset {
+        border: 1px solid var(--border, rgba(20, 34, 28, 0.12));
+        background: #F9F9F6;
+        color: var(--ink, #14221C);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 0;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: all 0.12s ease;
+      }
+      .bc-preset:hover { border-color: var(--pine, #162A22); }
+      .bc-preset.active {
+        background: var(--pine, #162A22);
+        color: #fff;
+        border-color: var(--pine, #162A22);
+      }
+      .bc-amount-wrap {
+        display: flex;
+        align-items: center;
+        border: 1px solid rgba(20, 34, 28, 0.18);
+        border-radius: 12px;
+        background: #fff;
+        padding: 0 12px;
+        transition: border-color 0.12s ease, box-shadow 0.12s ease;
+      }
+      .bc-amount-wrap:focus-within {
+        border-color: var(--emerald, #10B981);
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+      }
+      .bc-amount-prefix { font-weight: 600; color: var(--muted, #5b6f66); margin-right: 6px; font-size: 15px; }
+      .bc-amount-input {
+        width: 100%;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        font: inherit;
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--ink, #14221C);
+        padding: 11px 0;
+        font-variant-numeric: tabular-nums;
+      }
+      .bc-amount-suffix { font-size: 12px; font-weight: 600; color: var(--muted, #5b6f66); margin-left: 6px; }
+      .bc-modal-err { min-height: 18px; font-size: 12px; color: var(--danger, #b42318); margin-top: 6px; }
+      .bc-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+      .bc-btn-pine { background: var(--pine, #162A22); color: #fff; border: 1px solid var(--pine, #162A22); }
+      .bc-btn-pine:hover { opacity: 0.94; }
+      .bc-btn-pine:disabled { opacity: 0.6; cursor: not-allowed; }
 </style>
   </head>
   <body>
@@ -1062,16 +1162,50 @@ html, body { max-width: 100%; overflow-x: clip; }
         renderCards();
       }
 
-      async function topUpSelected() {
+      function setTopUpPreset(val) {
+        const input = document.getElementById("topUpAmountInput");
+        if (input) input.value = Number(val).toFixed(2);
+        const err = document.getElementById("topUpModalErr");
+        if (err) err.textContent = "";
+        document.querySelectorAll("#topUpPresets .bc-preset").forEach((b) => {
+          b.classList.toggle("active", Number(b.dataset.amt) === Number(val));
+        });
+      }
+
+      function closeTopUpModal() {
+        const m = document.getElementById("topUpModal");
+        if (m) m.classList.remove("open");
+      }
+
+      function topUpSelected() {
         const cur = state.cards.find((c) => c.id === state.selectedId);
-        if (!cur) return;
-        const input = prompt("Top up amount in USD (minimum 5.00):", "10.00");
-        if (!input) return;
-        const amount = parseFloat(input);
+        if (!cur) return toast("Select a card first");
+        const m = document.getElementById("topUpModal");
+        const sub = document.getElementById("topUpModalSub");
+        const err = document.getElementById("topUpModalErr");
+        if (sub) sub.textContent = (cur.label || "Single-use card") + " (" + cur.id.slice(-8) + ") · Minimum $5.00";
+        if (err) err.textContent = "";
+        setTopUpPreset(10);
+        if (m) m.classList.add("open");
+        setTimeout(() => {
+          const input = document.getElementById("topUpAmountInput");
+          if (input) { input.focus(); input.select(); }
+        }, 40);
+      }
+
+      async function confirmTopUpModal() {
+        const cur = state.cards.find((c) => c.id === state.selectedId);
+        if (!cur) return closeTopUpModal();
+        const input = document.getElementById("topUpAmountInput");
+        const err = document.getElementById("topUpModalErr");
+        const btn = document.getElementById("topUpConfirmBtn");
+        const amount = parseFloat(input ? input.value : "");
         if (isNaN(amount) || amount < 5) {
-          toast("Minimum top up is $5.00");
+          if (err) err.textContent = "Minimum top up is $5.00 USD.";
           return;
         }
+        if (err) err.textContent = "";
+        if (btn) { btn.disabled = true; btn.textContent = "Adding..."; }
         try {
           const res = await fetch(`/api/vibed/cards/${encodeURIComponent(cur.id)}/topup`, {
             method: "POST",
@@ -1081,14 +1215,28 @@ html, body { max-width: 100%; overflow-x: clip; }
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
           cur.plannedCap = (cur.plannedCap || 0) + amount;
+          saveLocalState();
           logActivity("Card topped up", `${cur.id} · +$${amount.toFixed(2)}`, cur.status.toUpperCase());
-      refreshStatus();
+          refreshStatus();
           updateRecoveryPreview();
+          closeTopUpModal();
           toast(`Added $${amount.toFixed(2)}`);
-        } catch (err) {
-          toast(err.message || "Top up failed");
+        } catch (e) {
+          if (err) err.textContent = e.message || "Top up failed. Please try again.";
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = "Add funds"; }
         }
       }
+
+      document.addEventListener("keydown", (e) => {
+        const m = document.getElementById("topUpModal");
+        if (!m || !m.classList.contains("open")) return;
+        if (e.key === "Escape") closeTopUpModal();
+        if (e.key === "Enter" && document.activeElement && document.activeElement.id === "topUpAmountInput") {
+          e.preventDefault();
+          confirmTopUpModal();
+        }
+      });
 
       async function loadSelectedTransactions() {
         const cur = state.cards.find((c) => c.id === state.selectedId);
@@ -1425,5 +1573,33 @@ html, body { max-width: 100%; overflow-x: clip; }
         loadSelectedTransactions();
       }
     </script>
-  </body>
+  
+    <div id="topUpModal" class="bc-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="topUpModalTitle" onclick="if(event.target===this)closeTopUpModal()">
+      <div class="bc-modal">
+        <div class="bc-modal-head">
+          <div>
+            <h3 class="bc-modal-title" id="topUpModalTitle">Top up card</h3>
+            <div class="bc-modal-sub" id="topUpModalSub">Add funds to your single-use card</div>
+          </div>
+          <button type="button" class="bc-modal-close" aria-label="Close" onclick="closeTopUpModal()">&times;</button>
+        </div>
+        <div class="bc-presets" id="topUpPresets">
+          <button type="button" class="bc-preset" data-amt="5" onclick="setTopUpPreset(5)">$5</button>
+          <button type="button" class="bc-preset active" data-amt="10" onclick="setTopUpPreset(10)">$10</button>
+          <button type="button" class="bc-preset" data-amt="25" onclick="setTopUpPreset(25)">$25</button>
+          <button type="button" class="bc-preset" data-amt="50" onclick="setTopUpPreset(50)">$50</button>
+        </div>
+        <div class="bc-amount-wrap">
+          <span class="bc-amount-prefix">$</span>
+          <input id="topUpAmountInput" class="bc-amount-input" type="number" step="0.01" min="5" value="10.00" inputmode="decimal" />
+          <span class="bc-amount-suffix">USD</span>
+        </div>
+        <div id="topUpModalErr" class="bc-modal-err"></div>
+        <div class="bc-modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeTopUpModal()">Cancel</button>
+          <button type="button" class="btn bc-btn-pine" id="topUpConfirmBtn" onclick="confirmTopUpModal()">Add funds</button>
+        </div>
+      </div>
+    </div>
+</body>
 </html>
