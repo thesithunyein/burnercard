@@ -774,6 +774,59 @@ html, body { max-width: 100%; overflow-x: clip; }
         gap: 8px;
       }
       .bc-freeze-actions .btn { min-width: 112px; }
+
+      .sol-presets { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 12px; }
+      .sol-chip {
+        border: 1px solid rgba(15, 23, 42, 0.14);
+        background: #fff;
+        border-radius: 999px;
+        padding: 5px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .sol-chip:hover { background: #f1f5f9; }
+      .sol-summary {
+        margin-top: 12px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(15, 23, 42, 0.1);
+        background: #f8fafc;
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+      .sol-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 4px 0;
+        border-bottom: 1px dashed rgba(15, 23, 42, 0.08);
+      }
+      .sol-row:last-child { border-bottom: 0; }
+      .sol-key { color: #64748b; }
+      .sol-val {
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        font-weight: 500;
+        text-align: right;
+        word-break: break-all;
+      }
+      .sol-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      .sol-pill-wait { background: #fef3c7; color: #92400e; }
+      .sol-pill-ok { background: #dcfce7; color: #166534; }
+      .sol-pill-err { background: #fee2e2; color: #991b1b; }
+      .sol-pill-sb { background: #e0f2fe; color: #075985; }
+      .sol-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
 </style>
   </head>
   <body>
@@ -945,6 +998,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 
               <div style="display:flex;gap:10px;align-items:center">
                 <button id="issueSubmitBtn" class="btn btn-primary" type="button" onclick="issueCardLive()">Issue single-use card</button>
+                <button class="btn btn-outline" type="button" onclick="openSolanaPayModal()">Pay with USDC (Solana)</button>
                 <button class="btn btn-outline" type="button" onclick="setView('cards')">Cancel</button>
               </div>
               <p id="issueFeedback" style="margin:14px 0 0;font-size:13.5px;color:var(--muted)"></p>
@@ -1737,5 +1791,187 @@ html, body { max-width: 100%; overflow-x: clip; }
         </div>
       </div>
     </div>
+
+    <div id="solanaPayModal" class="bc-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="solPayTitle" onclick="if (event.target === this) closeSolanaPayModal()">
+      <div class="bc-modal">
+        <div class="bc-modal-head">
+          <div>
+            <h3 class="bc-modal-title" id="solPayTitle">Pay with USDC (Solana)</h3>
+            <div class="bc-modal-sub">Native provider payment link. Single-use card issues when payment completes.</div>
+          </div>
+          <button type="button" class="bc-modal-close" aria-label="Close" onclick="closeSolanaPayModal()">&times;</button>
+        </div>
+
+        <label class="form-label" for="solAmountInput" style="display:block;font-size:12px;font-weight:600;margin-top:8px;">Card limit (USD)</label>
+        <input id="solAmountInput" type="number" min="10" step="1" value="15" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(15,23,42,0.16);font-size:14px;margin-top:4px;" />
+        <div class="sol-presets">
+          <button type="button" class="sol-chip" onclick="setSolanaAmount(10)">$10</button>
+          <button type="button" class="sol-chip" onclick="setSolanaAmount(15)">$15</button>
+          <button type="button" class="sol-chip" onclick="setSolanaAmount(25)">$25</button>
+          <button type="button" class="sol-chip" onclick="setSolanaAmount(50)">$50</button>
+        </div>
+
+        <div id="solPayErr" class="bc-modal-err"></div>
+        <div id="solPaySummary" class="sol-summary" style="display:none;"></div>
+
+        <div class="bc-modal-foot" style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" onclick="closeSolanaPayModal()">Close</button>
+          <button type="button" class="btn btn-outline" id="solRefreshBtn" style="display:none;" onclick="refreshSolanaPayment()">Refresh status</button>
+          <button type="button" class="btn btn-outline" id="solSimBtn" style="display:none;" onclick="simulateSolanaPayment()">Simulate sandbox payment</button>
+          <button type="button" class="btn bc-btn-pine" id="solCreateBtn" onclick="createSolanaPayment()">Create USDC invoice</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let _solCurrentId = null;
+      let _solPollTimer = null;
+
+      function _solStopPoll() {
+        if (_solPollTimer) {
+          clearInterval(_solPollTimer);
+          _solPollTimer = null;
+        }
+      }
+
+      function openSolanaPayModal() {
+        const m = document.getElementById("solanaPayModal");
+        const err = document.getElementById("solPayErr");
+        if (err) err.textContent = "";
+        if (m) m.classList.add("open");
+      }
+
+      function closeSolanaPayModal() {
+        _solStopPoll();
+        const m = document.getElementById("solanaPayModal");
+        if (m) m.classList.remove("open");
+      }
+
+      function setSolanaAmount(v) {
+        const inp = document.getElementById("solAmountInput");
+        if (inp) inp.value = String(v);
+      }
+
+      function _solEsc(v) {
+        return String(v ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function _renderSolanaPayment(d) {
+        const box = document.getElementById("solPaySummary");
+        const simBtn = document.getElementById("solSimBtn");
+        const refBtn = document.getElementById("solRefreshBtn");
+        if (!box) return;
+        const st = String(d.status || "waiting").toLowerCase();
+        const pillCls = st === "completed" ? "sol-pill-ok" : (["failed", "expired", "underpaid"].includes(st) ? "sol-pill-err" : "sol-pill-wait");
+        const modeBadge = d.livemode === false
+          ? '<span class="sol-pill sol-pill-sb">Sandbox</span>'
+          : '<span class="sol-pill sol-pill-ok">Live</span>';
+        const txSig = d.tx_signature ? _solEsc(d.tx_signature) : "Not returned by provider";
+        const links = [];
+        if (d.checkout_url) {
+          links.push('<a class="btn btn-outline" target="_blank" rel="noopener noreferrer" href="' + _solEsc(d.checkout_url) + '">Open checkout</a>');
+        }
+        if (d.solana_pay_url) {
+          links.push('<a class="btn btn-outline" href="' + _solEsc(d.solana_pay_url) + '">Open Solana Pay</a>');
+        }
+        box.style.display = "block";
+        box.innerHTML =
+          '<div class="sol-row"><span class="sol-key">Payment ID</span><span class="sol-val">' + _solEsc(d.id) + '</span></div>' +
+          '<div class="sol-row"><span class="sol-key">Status</span><span class="sol-val"><span class="sol-pill ' + pillCls + '">' + _solEsc(st) + '</span> ' + modeBadge + '</span></div>' +
+          '<div class="sol-row"><span class="sol-key">Amount due</span><span class="sol-val">' + _solEsc(d.pay_amount) + ' ' + _solEsc(d.pay_currency || "USDC") + ' (' + _solEsc(d.pay_network || "solana") + ')</span></div>' +
+          '<div class="sol-row"><span class="sol-key">Card limit</span><span class="sol-val">$' + Number(d.amount_usd || 0).toFixed(2) + ' USD</span></div>' +
+          '<div class="sol-row"><span class="sol-key">Deposit address</span><span class="sol-val">' + _solEsc(d.pay_address || "Pending") + '</span></div>' +
+          '<div class="sol-row"><span class="sol-key">Issued card</span><span class="sol-val">' + _solEsc(d.card_id || "Pending payment") + '</span></div>' +
+          '<div class="sol-row"><span class="sol-key">tx_signature</span><span class="sol-val">' + txSig + '</span></div>' +
+          (links.length ? '<div class="sol-actions">' + links.join("") + '</div>' : "");
+
+        if (refBtn) refBtn.style.display = "inline-flex";
+        if (simBtn) simBtn.style.display = (d.livemode === false && st === "waiting") ? "inline-flex" : "none";
+
+        if (["completed", "failed", "expired", "underpaid"].includes(st)) {
+          _solStopPoll();
+        }
+      }
+
+      async function createSolanaPayment() {
+        const inp = document.getElementById("solAmountInput");
+        const err = document.getElementById("solPayErr");
+        const btn = document.getElementById("solCreateBtn");
+        if (err) err.textContent = "";
+        const amt = Number(inp ? inp.value : 0);
+        if (!Number.isFinite(amt) || amt < 10) {
+          if (err) err.textContent = "Minimum amount for a new card via USDC invoice is $10.00.";
+          return;
+        }
+        if (btn) { btn.disabled = true; btn.textContent = "Creating..."; }
+        try {
+          const r = await fetch("/api/vibed/payments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type: "card", card_type: "online", amount_usd: Number(amt.toFixed(2)) })
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok || !data.id) {
+            throw new Error(data.error || "Unable to create USDC invoice.");
+          }
+          _solCurrentId = data.id;
+          _renderSolanaPayment(data);
+          _solStopPoll();
+          _solPollTimer = setInterval(refreshSolanaPayment, 3000);
+        } catch (e) {
+          if (err) err.textContent = e.message || "Unable to create USDC invoice.";
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = "Create USDC invoice"; }
+        }
+      }
+
+      async function refreshSolanaPayment() {
+        if (!_solCurrentId) return;
+        const err = document.getElementById("solPayErr");
+        try {
+          const r = await fetch("/api/vibed/payments/" + encodeURIComponent(_solCurrentId));
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(data.error || "Status check failed.");
+          _renderSolanaPayment(data);
+        } catch (e) {
+          if (err) err.textContent = e.message || "Status check failed.";
+        }
+      }
+
+      async function simulateSolanaPayment() {
+        if (!_solCurrentId) return;
+        const err = document.getElementById("solPayErr");
+        const simBtn = document.getElementById("solSimBtn");
+        if (err) err.textContent = "";
+        if (simBtn) { simBtn.disabled = true; simBtn.textContent = "Simulating..."; }
+        try {
+          const r = await fetch("/api/vibed/sandbox/payments/" + encodeURIComponent(_solCurrentId) + "/pay", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}"
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(data.error || "Sandbox simulation failed.");
+          _renderSolanaPayment(data);
+          setTimeout(refreshSolanaPayment, 1200);
+        } catch (e) {
+          if (err) err.textContent = e.message || "Sandbox simulation failed.";
+        } finally {
+          if (simBtn) { simBtn.disabled = false; simBtn.textContent = "Simulate sandbox payment"; }
+        }
+      }
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          const m = document.getElementById("solanaPayModal");
+          if (m && m.classList.contains("open")) closeSolanaPayModal();
+        }
+      });
+    </script>
+
 </body>
 </html>
