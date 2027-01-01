@@ -347,8 +347,14 @@ export default {
         const cardId = payload.cardId || payload.card_id || payload.data?.card_id || paymentObj?.card_id || "unknown";
         const paymentId = paymentObj?.id || payload.data?.payment_id || null;
         const amountUsd = payload.amountUsd ?? payload.amount_usd ?? payload.amount ?? payload.data?.amount_usd ?? paymentObj?.amount_usd ?? 0;
-        const txStatus = String(payload.status || payload.data?.status || payload.data?.outcome || "").toLowerCase();
+        const txObj = payload.data?.transaction || payload.data || payload;
+        const txStatus = String(payload.status || txObj.status || txObj.outcome || "").toLowerCase();
+        const txType = String(txObj.type || payload.tx_type || "").toLowerCase();
+        const txDesc = String(txObj.description || txObj.merchant || payload.merchant || "").toLowerCase();
         const isFailedTx = ["declined", "failed", "reversed", "cancelled", "canceled"].includes(txStatus);
+        const nonPurchaseTypes = ["topup", "top-up", "top_up", "load", "credit", "refund", "deposit", "funding", "reversal"];
+        const isNonPurchaseTx = nonPurchaseTypes.includes(txType) ||
+          /\b(top[\s-]?up|initial load|card load|funding|deposit|refund|credit)\b/i.test(txDesc);
 
         const dedupeKey = eventId ? `${eventId}:${eventType}` : null;
         const isFirstDelivery = markEventProcessed(dedupeKey);
@@ -365,7 +371,7 @@ export default {
           });
         }
 
-        const shouldFreeze = !isFailedTx && (
+        const shouldFreeze = !isFailedTx && !isNonPurchaseTx && (
           eventType === "card.charge.settled" ||
           eventType === "transaction.authorized" ||
           eventType === "card.transaction"
@@ -407,6 +413,8 @@ export default {
           paymentId,
           amountUsd,
           txStatus: summary.txStatus,
+          txType: txType || null,
+          description: txDesc ? txDesc.slice(0, 60) : null,
           action: summary.action,
           freezeHttpStatus: freezeResult ? freezeResult.status : null,
           processedAt: summary.processedAt
