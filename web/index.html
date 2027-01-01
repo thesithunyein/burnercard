@@ -1969,11 +1969,7 @@ img, svg, video, canvas { max-width: 100%; }
             <p style="font-size:13px;line-height:1.55;color:rgba(255,255,255,0.68);margin:0;max-width:290px">
               The calm, disposable way to spend Solana USDC online without risking your main card.
             </p>
-            <form class="footer-sub-form" id="subForm">
-              <input type="email" class="footer-input" placeholder="you@domain.com" aria-label="Email address" required />
-              <button type="submit" class="btn-pill btn-white">Subscribe</button>
-            </form>
-            <div id="subNote" style="font-size:12px;color:var(--mint-bright);margin-top:10px;min-height:16px"></div>
+            <div style="margin-top:16px"><a href="/app" class="btn-pill btn-white">Launch App &rarr;</a></div>
           </div>
 
           <div>
@@ -2046,17 +2042,7 @@ img, svg, video, canvas { max-width: 100%; }
           }
         });
       });
-
-      // Local subscribe note (no external mail backend)
-      const subForm = document.getElementById("subForm");
-      const subNote = document.getElementById("subNote");
-      if (subForm) {
-        subForm.addEventListener("submit", (e) => {
-          e.preventDefault();
-          const input = subForm.querySelector("input");
-          subNote.textContent = "Saved locally for " + input.value.trim() + " (updates list not wired to a mail server yet).";
-          input.value = "";
-        });
+      );
       }
 
       // Live hero telemetry switcher
