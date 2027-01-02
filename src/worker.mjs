@@ -375,7 +375,7 @@ export default {
         const isNonPurchaseTx = txObj.is_credit === true || nonPurchaseTypes.includes(txType) || txDir === "credit";
 
         const dedupeKey = eventId ? `${eventId}:${eventType}` : null;
-        if (dedupeKey && processedEventKeys.has(dedupeKey)) {
+        if (dedupeKey && processedWebhookIds.has(dedupeKey)) {
           return json({
             ok: true,
             duplicate: true,

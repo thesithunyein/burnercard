@@ -18,7 +18,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Solana-USDC-162A22?style=flat-square" alt="Solana USDC" />
   <img src="https://img.shields.io/badge/Runtime-Cloudflare_Workers-F38020?style=flat-square" alt="Cloudflare Workers" />
-  <img src="https://img.shields.io/badge/Tests-9%2F9_passing-34D399?style=flat-square" alt="9/9 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-16%2F16_passing-34D399?style=flat-square" alt="16/16 Tests Passing" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
 </p>
 
@@ -62,7 +62,7 @@ BurnerCard reports its runtime mode transparently at `GET /api/status` so judges
 | Provider Webhook Handler (`POST /api/webhooks/vibed`) | **Live** | Strictly verifies `x-vibed-signature` (HMAC-SHA256) against the raw body; handles `card.transaction`, `card.charge.settled`, and `transaction.authorized` while ignoring `declined`, `failed`, `reversed`, or canceled statuses |
 | Self-Signed Lifecycle Test (`POST /api/verify/webhook-freeze`) | **Live (Test Path)** | Generates and verifies an internal HMAC-SHA256 test event locally, then calls Vibed's live `/freeze` endpoint; clearly distinct from provider-signed purchase webhooks |
 | In-App Freeze Modal & Receipt Export | **Live** | Centered **Card frozen automatically** modal with clickable `i` info icon for proof details and downloadable `burnercard-receipt-<cardId>.json` |
-| Planned Cap Tracking & Unused-Balance Recovery | **Sandbox Preview** | `plannedCap` is tracked locally in `/app` (`localStorage`); mainnet Solana USDC funding (`POST /api/v1/payments`) and automated on-chain recovery transfers are not yet live while `livemode: false` |
+| Planned Cap Tracking & Unused-Balance Recovery | **Sandbox Preview** | `plannedCap` is tracked locally in `/app` (`localStorage`); mainnet Solana USDC funding (`POST /api/v1/payments`) and automated on-chain recovery transfers are not implemented on mainnet (native Vibed `POST /payments` invoice flow works in sandbox `livemode: false`; automated on-chain recovery transfers back to user wallets are not implemented) while `livemode: false` |
 | Multi-user Database Persistence | **Schema Ready** | Browser `localStorage` persistence is live in `/app`; `schema.sql` is ready to bind to Cloudflare D1 (`burnercard-db`) |
 
 ## 60-Second Judge Script

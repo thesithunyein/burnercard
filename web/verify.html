@@ -165,8 +165,7 @@ html, body { max-width: 100%; overflow-x: clip; }
         <div class="card">
           <div class="eyebrow">Solana USDC recovery path</div>
           <p style="margin:6px 0 8px;font-size:14px">
-            Unused card balance (e.g. <strong>$24.99 − $18.40 = $6.59 USDC</strong>) returns to your Solana wallet
-            once the card freezes. Mainnet transfer stays off in sandbox (<span class="mono">livemode: false</span>).
+            Illustration only (not executed on this test card): e.g. <strong>$24.99 loaded − $18.40 spent = $6.59 unused</strong>. Automated on-chain recovery transfers to a Solana wallet are not implemented in sandbox (<span class="mono">livemode: false</span>).
           </p>
           <div class="sol-row">
             <input id="solAddr" class="sol-input mono" type="text" placeholder="Optional Solana recovery address" />
@@ -194,7 +193,7 @@ html, body { max-width: 100%; overflow-x: clip; }
           <li class="step" id="s2"><span>2. Fire HMAC-signed <span class="mono">card.charge.settled</span> webhook (<strong>$18.40</strong>)</span><span class="tag mono">PENDING</span></li>
           <li class="step" id="s3"><span>3. Auto-freeze card live via <span class="mono">POST /api/vibed/cards/:id/freeze</span></span><span class="tag mono">PENDING</span></li>
           <li class="step" id="s4"><span>4. Confirm <span class="mono">status: "frozen"</span> directly via <span class="mono">GET /cards/:id</span></span><span class="tag mono">PENDING</span></li>
-          <li class="step" id="s5"><span>5. Verify live balance &amp; residual USDC recovery math (<strong>$6.59</strong>)</span><span class="tag mono">PENDING</span></li>
+          <li class="step" id="s5"><span>5. Verify live sandbox API balance (no on-chain recovery transfer)</span><span class="tag mono">PENDING</span></li>
         </ul>
 
         <p id="summaryNote" style="margin:14px 0 0;font-size:13.5px;color:var(--muted)">
@@ -316,11 +315,11 @@ html, body { max-width: 100%; overflow-x: clip; }
           transcript.push({ step: "5_live_balance", status: balRes.status, response: bal });
           log.textContent = JSON.stringify(transcript, null, 2);
           const balStr = typeof bal.balance_usd === "number" ? `$${bal.balance_usd.toFixed(2)}` : "OK";
-          setStep("s5", "ok", `RECOVER $6.59 · BAL ${balStr}`);
+          setStep("s5", "ok", `BAL ${balStr} · NO ON-CHAIN TRANSFER`);
 
           const dest = document.getElementById("solAddr").value.trim();
           const destNote = dest ? ` → ${dest.slice(0, 6)}...${dest.slice(-4)}` : "";
-          note.innerHTML = `<strong>Live sandbox flow passed.</strong> Issued <span class="mono">${cardId}</span>, froze live on Vibed servers (<span class="mono">status: "${frozen.status}"</span>), and verified residual recovery preview (<strong>$6.59 USDC</strong>${destNote}).`;
+          note.innerHTML = `<strong>Live sandbox flow passed.</strong> Issued <span class="mono">${cardId}</span>, froze live on Vibed servers (<span class="mono">status: "${frozen.status}"</span>), and confirmed live sandbox API balance (<strong>${balStr}</strong>). On-chain Solana recovery transfer is not implemented in sandbox${destNote}.`;
           
         } catch (err) {
           note.innerHTML = `<strong>Check stopped:</strong> ${String(err.message || err)}`;
