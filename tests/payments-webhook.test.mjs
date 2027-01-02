@@ -255,3 +255,49 @@ test("card ownership blocks different session from unfreezing another session's 
     assert.equal((await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards/card_own1/unfreeze", { method: "POST", headers: { "x-burnercard-session": "sessA" }, body: "{}" }), env)).status, 200);
   } finally { globalThis.fetch = orig; }
 });
+
+test("blocks stranger on POST /api/verify/webhook-freeze for an owned card", async () => {
+  const db = makeFakeD1();
+  const env = { ...makeEnv("vbd_test_mock"), burnercard_db: db };
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (u) => new Response(JSON.stringify(String(u).endsWith("/api/v1/cards") ? { card: { id: "card_nested_1" } } : { status: "frozen" }), { status: String(u).endsWith("/api/v1/cards") ? 201 : 200 });
+  try {
+    const c = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessOwner" }, body: JSON.stringify({ type: "online" }) }), env);
+    assert.equal(c.status, 201);
+    assert.equal(db.owners.has("card_nested_1"), true);
+
+    const strRes = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/verify/webhook-freeze", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessStranger" }, body: JSON.stringify({ cardId: "card_nested_1" }) }), env);
+    assert.equal(strRes.status, 403);
+  } finally { globalThis.fetch = orig; }
+});
+
+test("fails closed (403) when card has no owner row or D1 lookup throws", async () => {
+  const dbEmpty = makeFakeD1();
+  const envEmpty = { ...makeEnv("vbd_test_mock"), burnercard_db: dbEmpty };
+  const r1 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards/card_no_owner/unfreeze", { method: "POST", headers: { "x-burnercard-session": "anyone" }, body: "{}" }), envEmpty);
+  assert.equal(r1.status, 403);
+
+  const dbBroken = { prepare() { throw new Error("D1 down"); } };
+  const envBroken = { ...makeEnv("vbd_test_mock"), burnercard_db: dbBroken };
+  const r2 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards/card_any/unfreeze", { method: "POST", headers: { "x-burnercard-session": "anyone" }, body: "{}" }), envBroken);
+  assert.equal(r2.status, 403);
+});
+
+test("records owner for card created via USDC invoice payment", async () => {
+  const db = makeFakeD1();
+  const env = { ...makeEnv("vbd_test_mock"), burnercard_db: db };
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (u) => {
+    if (String(u).endsWith("/api/v1/payments")) return new Response(JSON.stringify({ id: "pay_inv_1", status: "waiting" }), { status: 201 });
+    return new Response(JSON.stringify({ id: "pay_inv_1", status: "completed", card_id: "card_from_pay_1" }), { status: 200 });
+  };
+  try {
+    const p1 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/payments", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessPay" }, body: JSON.stringify({ type: "card", amount_usd: 15 }) }), env);
+    assert.equal(p1.status, 201);
+    assert.equal(db.owners.has("pay:pay_inv_1"), true);
+
+    const p2 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/payments/pay_inv_1", { method: "GET" }), env);
+    assert.equal(p2.status, 200);
+    assert.equal(db.owners.has("card_from_pay_1"), true);
+  } finally { globalThis.fetch = orig; }
+});

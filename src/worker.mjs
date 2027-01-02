@@ -30,18 +30,19 @@ async function d1SetCardOwner(env, cardId, sessionToken) {
 
 async function d1CheckCardOwner(env, cardId, sessionToken) {
   const db = getD1(env);
-  if (!db || !cardId) return { allowed: true };
+  if (!db) return { allowed: false, reason: "Ownership database unavailable." };
+  if (!cardId) return { allowed: false, reason: "Missing cardId." };
   try {
     const row = await db.prepare(
       "SELECT owner_session_hash FROM card_owners WHERE card_id = ? LIMIT 1"
     ).bind(cardId).first();
-    if (!row) return { allowed: true };
+    if (!row) return { allowed: false, reason: "Card has no recorded owner." };
     if (!sessionToken || (await sha256Hex(sessionToken)) !== row.owner_session_hash) {
-      return { allowed: false };
+      return { allowed: false, reason: "Card belongs to a different session." };
     }
     return { allowed: true };
   } catch {
-    return { allowed: true };
+    return { allowed: false, reason: "Ownership lookup failed." };
   }
 }
 
@@ -261,7 +262,7 @@ export default {
             headers: { "Idempotency-Key": idem },
             body: JSON.stringify(payload)
           });
-          const newCardId = r.data?.id || r.data?.card_id || null;
+          const newCardId = r.data?.card?.id || r.data?.id || r.data?.card_id || null;
           let tok = getSessionToken(request);
           const createdSession = !tok;
           if (!tok) tok = crypto.randomUUID();
@@ -294,6 +295,12 @@ export default {
         const cardId = String(body.cardId || "").trim();
         const amountUsd = Number(body.amountUsd ?? 18.4);
         if (!cardId) return json({ error: "cardId is required" }, 400);
+        const vfAdminTok = (env.BURNERCARD_ADMIN_TOKEN || "").trim();
+        const vfIsAdm = vfAdminTok && (request.headers.get("authorization") || "") === `Bearer ${vfAdminTok}`;
+        if (!vfIsAdm) {
+          const vfOwn = await d1CheckCardOwner(env, cardId, getSessionToken(request));
+          if (!vfOwn.allowed) return json({ error: vfOwn.reason || "Forbidden." }, 403);
+        }
 
         const secret = (env.VIBED_WEBHOOK_SECRET || "").trim();
         const payloadObj = {
@@ -339,7 +346,7 @@ export default {
           const isAdm = adminTok && (request.headers.get("authorization") || "") === `Bearer ${adminTok}`;
           if (!isAdm) {
             const own = await d1CheckCardOwner(env, cardId, getSessionToken(request));
-            if (!own.allowed) return json({ error: "Card belongs to a different session." }, 403);
+            if (!own.allowed) return json({ error: own.reason || "Forbidden." }, 403);
           }
         }
         if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -406,7 +413,16 @@ export default {
             headers: { "Idempotency-Key": idem },
             body: JSON.stringify(payload)
           });
-          return json(r.data, r.status);
+          let pTok = getSessionToken(request);
+          const pCreated = !pTok;
+          if (!pTok) pTok = crypto.randomUUID();
+          if (r.ok && r.data?.id) {
+            await d1SetCardOwner(env, `pay:${r.data.id}`, pTok);
+            if (r.data?.card_id) await d1SetCardOwner(env, r.data.card_id, pTok);
+          }
+          const pResp = json(r.data, r.status);
+          if (pCreated) pResp.headers.append("Set-Cookie", `bc_session=${encodeURIComponent(pTok)}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=2592000`);
+          return pResp;
         }
         return json({ error: "Method not allowed" }, 405);
       }
@@ -416,6 +432,18 @@ export default {
         if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
         const paymentId = decodeURIComponent(paymentIdMatch[1]);
         const r = await vibedFetch(env, `/api/v1/payments/${encodeURIComponent(paymentId)}`);
+        if (r.ok && r.data?.card_id) {
+          const db = getD1(env);
+          if (db) {
+            try {
+              const pRow = await db.prepare("SELECT owner_session_hash FROM card_owners WHERE card_id = ? LIMIT 1").bind(`pay:${paymentId}`).first();
+              if (pRow?.owner_session_hash) {
+                await db.prepare("INSERT OR REPLACE INTO card_owners (card_id, owner_session_hash, created_at) VALUES (?, ?, ?)")
+                  .bind(r.data.card_id, pRow.owner_session_hash, new Date().toISOString()).run();
+              }
+            } catch {}
+          }
+        }
         return json(r.data, r.status);
       }
 
