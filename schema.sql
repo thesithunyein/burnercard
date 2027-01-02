@@ -90,3 +90,24 @@ CREATE TABLE IF NOT EXISTS card_owners (
   owner_session_hash TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS devnet_recovery_events (
+  card_id TEXT PRIMARY KEY,
+  owner_session_hash TEXT NOT NULL,
+  recipient_address TEXT NOT NULL,
+  amount_usdc REAL NOT NULL,
+  nonce TEXT NOT NULL,
+  status TEXT NOT NULL,
+  tx_signature TEXT,
+  explorer_url TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS recovery_nonces (
+  nonce TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL,
+  owner_session_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0
+);

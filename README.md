@@ -193,6 +193,24 @@ BurnerCard integrates Vibed's native `POST /api/v1/payments` USDC-on-Solana invo
 
 Live sandbox testing revealed Vibed emits a `card.transaction` event with `is_credit: true` and `merchant: "Top up"` when funding a card. `src/worker.mjs` now skips auto-freeze whenever `is_credit === true`, `type`/`description` indicates a non-purchase credit or top-up, or `status` is `declined`/`failed`/`reversed`/`cancelled`/`canceled`. Deployed Worker version: `b2001111-79fa-4618-824f-567677689014`.
 
+## Verified Solana Devnet USDC Recovery Proof
+
+**Disclosure:** This is a capped **Solana Devnet demo** (`devnet demo; sandbox card balance is not withdrawn`). Mainnet recovery transfers remain off while Vibed runs in sandbox (`livemode: false`).
+
+- **Treasury (devnet-only):** `B3FkJvnSYm8RWfobj7Bb42KTWxQcRrqwZPaqYgGZbhCo` (secret stored in Cloudflare Worker secret `DEVNET_TREASURY_SECRET_KEY`, RPC in `SOLANA_DEVNET_RPC_URL`)
+- **USDC Mint (devnet):** `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`
+- **Safeguards:** session ownership check (`card_owners`, fail-closed `403`), frozen-card check against Vibed, one-time 5-minute nonce (`recovery_nonces`), Web Crypto `Ed25519` signature verification, `1.00 USDC` per-card cap, `10.00 USDC` global UTC daily cap, unique `card_id` D1 reservation (`devnet_recovery_events`) **before** sending.
+- **Full Verified Chain:**
+  - Payment invoice: `pay_test_mzvxd2en9y78` (`25.72 USDC` on `solana`, `livemode: false`)
+  - Issued card: `card_test_online_7g1dflkmmc` (`$15.00` limit)
+  - Purchase 1: `$12.00` (`"Credit Karma"`) -> `success`, balance `$3.00`, provider-signed webhook froze card
+  - Purchase 2: `$1.00` -> `declined` (`"Card frozen"`)
+  - Devnet recovery payout: **`1.00 USDC`** (`capped: true` from `$3.00`), confirmed on-chain
+  - Recipient: `DVDmqYvwSv3QbBUH53ibrDGNiNz9EB8ctEMaaj2SVptM`
+  - **Transaction Signature:** `5UnchL5rx14L8qYR8sTR9Jef7CH3FXVvmjLciceuZGtWfQUFdEFAmBMjpU1rxnjZBqpHTtwNtbuSQbhbotJtNUBd`
+  - **Solana Devnet Explorer:** https://explorer.solana.com/tx/5UnchL5rx14L8qYR8sTR9Jef7CH3FXVvmjLciceuZGtWfQUFdEFAmBMjpU1rxnjZBqpHTtwNtbuSQbhbotJtNUBd?cluster=devnet
+  - Replay check: HTTP `400` (`"Invalid, expired, or already-used nonce."`)
+
 ## Live Server-Side API Routes
 
 - `GET /api/status`: runtime mode, secret configuration flags, and live Vibed sandbox balance
