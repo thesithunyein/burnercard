@@ -169,3 +169,36 @@ test("blocks sandbox simulation endpoints in live mode (vbd_live_)", async () =>
   const r2 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/sandbox/cards/card_1/transactions", { method: "POST", body: "{}" }), env);
   assert.equal(r2.status, 403);
 });
+
+test("blocks anonymous POST /api/verify/webhook-freeze, POST /api/vibed/cards, and GET /api/vibed/cards in live mode", async () => {
+  const env = makeEnv("vbd_live_real_key");
+  const r1 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/verify/webhook-freeze", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cardId: "card_live_999" })
+  }), env);
+  assert.equal(r1.status, 403);
+
+  const r2 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type: "online" })
+  }), env);
+  assert.equal(r2.status, 403);
+
+  const r3 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { method: "GET" }), env);
+  assert.equal(r3.status, 403);
+});
+
+test("omits balanceUsd on GET /api/status in live mode", async () => {
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ balance_usd: 9999.99 }), { status: 200 });
+  try {
+    const res = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/status"), makeEnv("vbd_live_real_key"));
+    const data = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(data.balanceUsd, undefined);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

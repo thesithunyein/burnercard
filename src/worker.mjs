@@ -140,6 +140,12 @@ export default {
       }
 
       // === Live Vibed Cards Sandbox Proxy Routes ===
+      // === Global live-mode guard for all /api/vibed/* and /api/verify/* routes ===
+      if (pathname.startsWith("/api/vibed/") || pathname.startsWith("/api/verify/")) {
+        const liveGuard = requireLiveMutationAuth(request, env);
+        if (liveGuard) return liveGuard;
+      }
+
       if (pathname === "/api/vibed/balance") {
         if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
         const r = await vibedFetch(env, "/api/v1/balance");

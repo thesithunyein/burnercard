@@ -48,7 +48,7 @@ Instead of handing out your primary debit or credit card to free trials, unfamil
 | **Problem** | Free trials silently convert into recurring charges, unfamiliar checkouts leak card numbers, and users lose track of idle funds sitting across disposable or per-subscription cards. |
 | **Why BurnerCard** | Unlike generic spend guards or manual per-subscription cards that require users to remember to freeze or withdraw, BurnerCard focuses on a strict **single-charge lifecycle**: issue card, top up exact amount, auto-freeze on settled charge webhook, and track unused balance for recovery. |
 | **Who It's For** | Everyday shoppers trying new online merchants, developers testing paid APIs and SaaS trials, and crypto-native users exploring USDC spending on Solana. |
-| **What It Ships** | A live Cloudflare Workers web app (`https://burnercard.sithunyein.com`), a zero-login `/app` virtual card dashboard, an honest `/api/status` health endpoint, a live Vibed Cards Sandbox API proxy (`vbd_test_`), an HMAC-SHA256 webhook handler (`POST /api/webhooks/vibed`), downloadable JSON receipts, and a `9/9` passing Node test suite. |
+| **What It Ships** | A live Cloudflare Workers web app (`https://burnercard.sithunyein.com`), a zero-login `/app` virtual card dashboard, an honest `/api/status` health endpoint, a live Vibed Cards Sandbox API proxy (`vbd_test_`), an HMAC-SHA256 webhook handler (`POST /api/webhooks/vibed`), downloadable JSON receipts, and a `16/16` passing Node test suite. |
 
 ## Honest Integration Status
 
@@ -208,7 +208,7 @@ Live sandbox testing revealed Vibed emits a `card.transaction` event with `is_cr
 ## Production Readiness (Mainnet Path)
 
 - **Mainnet key switch:** swap `vbd_test_` for `vbd_live_` in Cloudflare secrets (`VIBED_API_KEY`).
-- **Solana funding path:** integrate Vibed's `POST /api/v1/payments` for USDC-on-Solana checkout before card issuance.
+- **Solana funding path:** Vibed's `POST /api/v1/payments` USDC-on-Solana invoice flow is implemented and verified in sandbox (`livemode: false`). For a `$15.00` online card, Vibed's published pricing totals `25.72 USDC` (`$15.00` load + `$10.05` issue fee + `$0.67` top-up fee at `3.8% + $0.10`). Enable mainnet by setting a `vbd_live_` key and `BURNERCARD_ADMIN_TOKEN`.
 - **Database schema included:** `schema.sql` provides ready-to-bind **Cloudflare D1** tables (`wallets`, `cards`, `recovery_events`).
 - **Wallet auth:** Phantom `signMessage` ownership verification built into `/app` Recovery (no email/password required).
 
