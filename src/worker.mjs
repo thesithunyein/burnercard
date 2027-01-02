@@ -243,16 +243,7 @@ export default {
       if (pathname === "/api/vibed/cards") {
         if (request.method === "GET") {
           const r = await vibedFetch(env, "/api/v1/cards");
-          const newCardId = r.data?.id || r.data?.card_id || null;
-          let tok = getSessionToken(request);
-          const createdSession = !tok;
-          if (!tok) tok = crypto.randomUUID();
-          if (r.ok && newCardId) await d1SetCardOwner(env, newCardId, tok);
-          const resp = json(r.data, r.status);
-          if (createdSession) {
-            resp.headers.append("Set-Cookie", `bc_session=${encodeURIComponent(tok)}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=2592000`);
-          }
-          return resp;
+          return json(r.data, r.status);
         }
         if (request.method === "POST") {
           if (!checkIssueRateLimit(request, 8)) {
@@ -269,7 +260,16 @@ export default {
             headers: { "Idempotency-Key": idem },
             body: JSON.stringify(payload)
           });
-          return json(r.data, r.status);
+          const newCardId = r.data?.id || r.data?.card_id || null;
+          let tok = getSessionToken(request);
+          const createdSession = !tok;
+          if (!tok) tok = crypto.randomUUID();
+          if (r.ok && newCardId) await d1SetCardOwner(env, newCardId, tok);
+          const resp = json(r.data, r.status);
+          if (createdSession) {
+            resp.headers.append("Set-Cookie", `bc_session=${encodeURIComponent(tok)}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=2592000`);
+          }
+          return resp;
         }
         return json({ error: "Method not allowed" }, 405);
       }
