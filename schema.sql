@@ -111,3 +111,8 @@ CREATE TABLE IF NOT EXISTS recovery_nonces (
   expires_at TEXT NOT NULL,
   used INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS devnet_ip_limits (
+  day_ip TEXT PRIMARY KEY,
+  count INTEGER NOT NULL
+);

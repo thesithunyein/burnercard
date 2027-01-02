@@ -459,6 +459,21 @@ html, body { max-width: 100%; overflow-x: clip; }
           lnk.innerHTML = url
             ? `<strong>${label}:</strong> <a href="${vcEsc(url)}" target="_blank" rel="noopener" style="color:#047857;text-decoration:underline">View on Solana Explorer (Devnet)</a> <span style="opacity:.75">(${disc})</span>`
             : `<strong>${label}:</strong> ${vcEsc(rec.data.signature)} (${disc})`;
+          if (isPend) {
+            for (let attempt = 0; attempt < 5; attempt++) {
+              await new Promise((r) => setTimeout(r, 2500));
+              const sr = await fetch(`/api/devnet/status?cardId=${encodeURIComponent(cardId)}`, { cache: "no-store" }).catch(() => null);
+              const sd = sr ? await sr.json().catch(() => ({})) : {};
+              if (sd.status === "confirmed" || sd.status === "failed") {
+                const lbl2 = sd.status === "confirmed" ? "Confirmed" : "Failed on-chain";
+                add(`    ${sd.status.toUpperCase()} ${lbl2}`);
+                lnk.innerHTML = url
+                  ? `<strong>${lbl2}:</strong> <a href="${vcEsc(url)}" target="_blank" rel="noopener" style="color:#047857;text-decoration:underline">View on Solana Explorer (Devnet)</a> <span style="opacity:.75">(${disc})</span>`
+                  : `<strong>${lbl2}:</strong> ${vcEsc(rec.data.signature)} (${disc})`;
+                break;
+              }
+            }
+          }
         } catch (err) {
           add(`STOPPED: ${err.message || String(err)}`);
         } finally {

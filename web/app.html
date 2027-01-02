@@ -2084,6 +2084,23 @@ html, body { max-width: 100%; overflow-x: clip; }
           const bgC = isPend ? "rgba(245,158,11,.08)" : "rgba(0,214,143,.07)";
           out.innerHTML = `<div style="padding:10px 12px;border:1px solid ${borderC};border-radius:10px;background:${bgC}"><strong>${hdr}</strong> | ${sigShort}${linkHtml}<div style="color:var(--muted);font-size:12px;margin-top:4px">${disc}</div></div>`;
           hint.textContent = (isPend ? "Devnet demo payout sent, awaiting confirmation for " : "Devnet demo recovery confirmed for ") + cur.id + ".";
+          if (isPend) {
+            for (let attempt = 0; attempt < 5; attempt++) {
+              await new Promise((r) => setTimeout(r, 2500));
+              const sr = await fetch(`/api/devnet/status?cardId=${encodeURIComponent(cur.id)}`, { cache: "no-store" }).catch(() => null);
+              const sd = sr ? await sr.json().catch(() => ({})) : {};
+              if (sd.status === "confirmed") {
+                out.innerHTML = `<div style="padding:10px 12px;border:1px solid rgba(0,214,143,.35);border-radius:10px;background:rgba(0,214,143,.07)"><strong>Confirmed ${amt} USDC (devnet)</strong> | ${sigShort}${linkHtml}<div style="color:var(--muted);font-size:12px;margin-top:4px">${disc}</div></div>`;
+                hint.textContent = "Devnet demo recovery confirmed for " + cur.id + ".";
+                break;
+              }
+              if (sd.status === "failed") {
+                out.innerHTML = `<div style="padding:10px 12px;border:1px solid rgba(255,90,90,.35);border-radius:10px;background:rgba(255,90,90,.07)"><strong>Devnet payout failed on-chain</strong> | ${sigShort}${linkHtml}</div>`;
+                hint.textContent = "Devnet demo payout failed for " + cur.id + ".";
+                break;
+              }
+            }
+          }
         } catch (err) {
           out.innerHTML = `<div style="padding:10px 12px;border:1px solid rgba(255,90,90,.35);border-radius:10px;background:rgba(255,90,90,.07)">${escHtml(err.message || "Recovery failed")}</div>`;
         } finally {

@@ -669,36 +669,39 @@ export default {
         const payoutUsdc = Number(Math.min(balUsd, MAX_PAYOUT_USDC).toFixed(6));
 
         const dayPrefix = new Date().toISOString().slice(0, 10);
-        const sessCnt = await db.prepare(
-          "SELECT COUNT(*) AS cnt FROM devnet_recovery_events WHERE owner_session_hash = ? AND created_at LIKE ? AND status IN ('reserved','pending','confirmed')"
-        ).bind(ownerHash, `${dayPrefix}%`).first();
-        if (Number(sessCnt?.cnt || 0) >= 2) {
-          return json({ error: "Per-session daily devnet payout limit (2) reached." }, 429);
-        }
+        const now = new Date().toISOString();
         const clientIp = (request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
         const ipKey = `${dayPrefix}:${await sha256Hex(clientIp)}`;
         await db.prepare("CREATE TABLE IF NOT EXISTS devnet_ip_limits (day_ip TEXT PRIMARY KEY, count INTEGER NOT NULL)").run();
-        const ipRow = await db.prepare("SELECT count FROM devnet_ip_limits WHERE day_ip = ? LIMIT 1").bind(ipKey).first();
-        if (Number(ipRow?.count || 0) >= 2) {
-          return json({ error: "Per-IP daily devnet payout limit (2) reached." }, 429);
-        }
-        const sumRow = await db.prepare(
-          "SELECT COALESCE(SUM(amount_usdc), 0) AS total FROM devnet_recovery_events WHERE created_at LIKE ? AND status IN ('reserved','pending','confirmed')"
-        ).bind(`${dayPrefix}%`).first();
-        if (Number(sumRow?.total || 0) + payoutUsdc > DAILY_CAP_USDC) {
-          return json({ error: "Daily devnet recovery demo cap reached." }, 429);
-        }
 
-        // Reserve unique card_id row BEFORE sending so double-clicks can never pay twice
-        const now = new Date().toISOString();
+        // Atomic conditional insert enforces daily cap + per-session cap + unique card_id in one statement
+        let resv;
         try {
-          await db.prepare(
-            "INSERT INTO devnet_recovery_events (card_id, owner_session_hash, recipient_address, amount_usdc, nonce, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'reserved', ?, ?)"
-          ).bind(cardId, ownerHash, recipient, payoutUsdc, nonce, now, now).run();
+          resv = await db.prepare(`
+            INSERT INTO devnet_recovery_events
+              (card_id, owner_session_hash, recipient_address, amount_usdc, nonce, status, created_at, updated_at)
+            SELECT ?1, ?2, ?3, ?4, ?5, 'reserved', ?6, ?6
+            WHERE (SELECT COALESCE(SUM(amount_usdc), 0) FROM devnet_recovery_events
+                   WHERE created_at LIKE ?7 AND status IN ('reserved','pending','confirmed')) + ?4 <= ?8
+              AND (SELECT COUNT(*) FROM devnet_recovery_events
+                   WHERE owner_session_hash = ?2 AND created_at LIKE ?7
+                     AND status IN ('reserved','pending','confirmed')) < 2
+          `).bind(cardId, ownerHash, recipient, payoutUsdc, nonce, now, `${dayPrefix}%`, DAILY_CAP_USDC).run();
         } catch {
           return json({ error: "Devnet payout already reserved or completed for this card." }, 409);
         }
-        await db.prepare("INSERT INTO devnet_ip_limits (day_ip, count) VALUES (?, 1) ON CONFLICT(day_ip) DO UPDATE SET count = count + 1").bind(ipKey).run();
+        if (resv?.meta && Number(resv.meta.changes) === 0) {
+          return json({ error: "Daily or per-session devnet payout cap reached." }, 429);
+        }
+
+        // Atomic IP slot claim; roll back reservation if IP already hit 2/day
+        const ipSlot = await db.prepare(
+          "INSERT INTO devnet_ip_limits (day_ip, count) VALUES (?, 1) ON CONFLICT(day_ip) DO UPDATE SET count = count + 1 WHERE count < 2"
+        ).bind(ipKey).run();
+        if (ipSlot?.meta && Number(ipSlot.meta.changes) === 0) {
+          await db.prepare("DELETE FROM devnet_recovery_events WHERE card_id = ? AND status = 'reserved'").bind(cardId).run();
+          return json({ error: "Per-IP daily devnet payout limit (2) reached." }, 429);
+        }
 
         try {
           let sentSig = null;

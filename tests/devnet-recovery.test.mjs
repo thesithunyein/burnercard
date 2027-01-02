@@ -25,9 +25,21 @@ function makeFakeD1() {
             if (!r || r.used !== 0) return { meta: { changes: 0 } };
             r.used = 1;
             return { meta: { changes: 1 } };
+          } else if (sql.includes("DELETE FROM devnet_recovery_events")) {
+            const r = payouts.get(args[0]);
+            if (r && r.status === "reserved") payouts.delete(args[0]);
           } else if (sql.includes("INSERT INTO devnet_recovery_events")) {
             if (payouts.has(args[0])) throw new Error("UNIQUE constraint failed: devnet_recovery_events.card_id");
-            payouts.set(args[0], { card_id: args[0], owner_session_hash: args[1], recipient_address: args[2], amount_usdc: args[3], nonce: args[4], status: "reserved", tx_signature: null, explorer_url: null, created_at: args[5], updated_at: args[6] });
+            const pfx = (args[6] || "").replace("%", "");
+            let total = 0, sessCnt = 0;
+            for (const r of payouts.values()) {
+              if (r.created_at.startsWith(pfx) && ["reserved","pending","confirmed"].includes(r.status)) {
+                total += Number(r.amount_usdc);
+                if (r.owner_session_hash === args[1]) sessCnt++;
+              }
+            }
+            if (total + Number(args[3]) > Number(args[7] || 10) || sessCnt >= 2) return { meta: { changes: 0 } };
+            payouts.set(args[0], { card_id: args[0], owner_session_hash: args[1], recipient_address: args[2], amount_usdc: args[3], nonce: args[4], status: "reserved", tx_signature: null, explorer_url: null, created_at: args[5], updated_at: args[5] });
           } else if (sql.includes("UPDATE devnet_recovery_events SET status = 'pending'")) {
             const r = payouts.get(args[3]);
             if (r) { r.status = "pending"; r.tx_signature = args[0]; r.explorer_url = args[1]; r.updated_at = args[2]; }
@@ -42,7 +54,9 @@ function makeFakeD1() {
             const r = payouts.get(id);
             if (r) { r.status = "failed"; r.updated_at = args[0]; }
           } else if (sql.includes("INSERT INTO devnet_ip_limits")) {
-            ipLimits.set(args[0], (ipLimits.get(args[0]) || 0) + 1);
+            const cur = ipLimits.get(args[0]) || 0;
+            if (sql.includes("WHERE count < 2") && cur >= 2) return { meta: { changes: 0 } };
+            ipLimits.set(args[0], cur + 1);
           }
           return { meta: { changes: 1 } };
         },
@@ -243,5 +257,31 @@ test("GET /api/devnet/status transitions pending payout to failed on chain err",
     assert.equal(r.status, 200);
     assert.equal(r.data.status, "failed");
     assert.equal(r.data.pending, false);
+  } finally { restore(); }
+});
+
+test("devnet payout atomic IP cap allows only 2 of 8 parallel requests across sessions", async () => {
+  const db = makeFakeD1();
+  const env = makeEnv(db);
+  const kp = Keypair.generate();
+  const rec = kp.publicKey.toBase58();
+  const restore = mockFetch({ val: { confirmationStatus: "confirmed", err: null } });
+  try {
+    const items = [];
+    for (let i = 1; i <= 8; i++) {
+      const sess = `sess_par_${i}`;
+      const cid = `card_par_${i}`;
+      db._owners.set(cid, await sha256(sess));
+      const n = await callWorker(env, "/api/devnet/nonce", "POST", { cardId: cid, recipient: rec }, sess, "198.51.100.99");
+      const s = signMsg(kp, buildRecoveryMessage(cid, rec, n.data.nonce));
+      items.push({ cid, sess, nonce: n.data.nonce, sig: s });
+    }
+    const results = await Promise.all(
+      items.map((x) => callWorker(env, "/api/devnet/recover", "POST", { cardId: x.cid, recipient: rec, nonce: x.nonce, signature: x.sig }, x.sess, "198.51.100.99"))
+    );
+    const okCount = results.filter((r) => r.status === 200).length;
+    const capCount = results.filter((r) => r.status === 429).length;
+    assert.equal(okCount, 2);
+    assert.equal(capCount, 6);
   } finally { restore(); }
 });
