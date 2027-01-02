@@ -1111,6 +1111,7 @@ html, body { max-width: 100%; overflow-x: clip; }
     <div id="toast" class="toast"></div>
 
     <script>
+      function escHtml(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); }
       const state = {
         cards: [],
         selectedId: null,
@@ -1257,12 +1258,12 @@ html, body { max-width: 100%; overflow-x: clip; }
             const isSel = c.id === state.selectedId;
             const isActive = c.status === "active";
             return `
-            <button type="button" class="card-row ${isSel ? 'selected' : ''}" onclick="selectCard('${c.id}')">
+            <button type="button" class="card-row ${isSel ? 'selected' : ''}" onclick="selectCard('${escHtml(c.id)}')">
               <div style="min-width:0">
                 <div style="font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.label || "Online card"}</div>
                 <div class="mono" style="font-size:11.5px;color:var(--muted)">${c.id.slice(-10)}</div>
               </div>
-              <span class="pill ${isActive ? 'pill-active' : 'pill-frozen'}">${c.status}</span>
+              <span class="pill ${isActive ? 'pill-active' : 'pill-frozen'}">${escHtml(c.status)}</span>
             </button>`;
           })
           .join("") : `<div style="font-size:12.5px;color:var(--muted);padding:12px 4px">No matching cards.</div>`;
@@ -1452,7 +1453,7 @@ html, body { max-width: 100%; overflow-x: clip; }
           document.getElementById("setKey").textContent = data.apiKeyConfigured ? "Configured" : "Not set";
           document.getElementById("setWebhook").textContent = data.webhookConfigured ? "Active" : "Not set";
           const label = data.mode === "vibed-sandbox-live" ? "Live sandbox" : (data.mode || "Online");
-          document.getElementById("headerMode").innerHTML = `<span class="dot"></span>${label}`;
+          document.getElementById("headerMode").innerHTML = `<span class="dot"></span>${escHtml(label)}`;
         } catch {
           document.getElementById("headerMode").innerHTML = `<span class="dot"></span>Offline`;
         }
@@ -1519,7 +1520,7 @@ html, body { max-width: 100%; overflow-x: clip; }
           state.cards.unshift(cardObj);
           state.selectedId = cardObj.id;
           saveLocalState();
-          logActivity(`Issued ${label}`, cardObj.id, "ACTIVE");
+          logActivity(`Issued ${escHtml(label)}`, cardObj.id, "ACTIVE");
           renderCards();
           const tb=document.getElementById("topbarNewBtn");if(tb)tb.style.display="none";
       refreshStatus();
