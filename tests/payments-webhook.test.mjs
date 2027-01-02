@@ -340,7 +340,8 @@ test("GET /api/vibed/cards returns only cards owned by caller session", async ()
     return new Response(JSON.stringify({ data: [{ id: "card_list_A", name: "Mine" }, { id: "card_list_B", name: "Other" }] }), { status: 200 });
   };
   try {
-    await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessA" }, body: JSON.stringify({ type: "online", name: "Mine", evil_field: 1 }) }), env);
+    const pRes = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessA", "cf-connecting-ip": "10.0.0.27" }, body: JSON.stringify({ type: "online", name: "Mine", evil_field: 1 }) }), env);
+    assert.equal(pRes.status, 201);
     const resA = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { headers: { "x-burnercard-session": "sessA" } }), env);
     const dA = await resA.json();
     assert.deepEqual(dA.data.map((c) => c.id), ["card_list_A"]);
