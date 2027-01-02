@@ -1398,9 +1398,10 @@ html, body { max-width: 100%; overflow-x: clip; }
             box.textContent = "No charges yet on this card.";
             return;
           }
+          const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
           box.innerHTML = txs.map((t) => {
-            const m = t.merchant || t.description || "Checkout";
-            const amt = typeof t.amount_usd === "number" ? `$${t.amount_usd.toFixed(2)}` : (t.amount || "—");
+            const m = escHtml(t.merchant || t.description || "Checkout");
+            const amt = escHtml(typeof t.amount_usd === "number" ? `$${t.amount_usd.toFixed(2)}` : (t.amount || "—"));
             return `<div class="activity-row" style="padding:10px 0"><span>${m}</span><strong class="tnum">${amt}</strong></div>`;
           }).join("");
         } catch {
