@@ -1024,14 +1024,14 @@ html, body { max-width: 100%; overflow-x: clip; }
             <div class="panel" style="max-width:620px;margin:0 auto">
               <h2 style="margin:0 0 6px;font-size:20px;letter-spacing:-0.02em">Recover remaining balance</h2>
               <p style="margin:0 0 20px;color:var(--muted);font-size:14px">
-                Shows the remaining card balance reported by Vibed after a card freezes. Automated on-chain recovery back to a Solana wallet is planned for mainnet.
+                Shows the remaining card balance reported by Vibed after a card freezes. Capped devnet USDC recovery (max 1.00 USDC) is live; mainnet recovery is not implemented.
               </p>
 
               <div class="stat-box" style="margin-bottom:16px">
                 <div class="lbl">Remaining card balance (provider)</div>
                 <div class="val tnum" id="recoverPreview" style="font-size:26px">$0.00 USDC</div>
                 <div style="font-size:12.5px;color:var(--muted);margin-top:4px">
-                  Calculated from your selected card's planned checkout limit.
+                  Fetched from Vibed for the selected card. Capped devnet demo (max 1.00 USDC); sandbox card balance is not withdrawn.
                 </div>
               </div>
 
@@ -1040,9 +1040,11 @@ html, body { max-width: 100%; overflow-x: clip; }
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   <input id="solAddress" class="mono" type="text" placeholder="Connect wallet or paste Solana address" style="flex:1;min-width:220px" />
                   <button class="btn btn-outline" type="button" onclick="connectPhantom()">Connect Phantom</button>
-                  <button class="btn btn-primary" type="button" onclick="verifyWalletOwnership()">Verify signature</button>
+                  <button class="btn btn-outline" type="button" onclick="verifyWalletOwnership()">Verify signature</button>
+                  <button class="btn btn-primary" id="claimDevnetBtn" type="button" onclick="claimDevnetRecovery()">Claim Devnet USDC Recovery</button>
                 </div>
-                <div class="hint" id="phantomHint">Read-only wallet connection. Mainnet USDC transfers remain paused while livemode is false.</div>
+                <div class="hint" id="phantomHint">Capped devnet demo live (max 1.00 USDC; sandbox card balance is not withdrawn). Mainnet recovery is not implemented.</div>
+                <div id="devnetRecoveryResult" style="margin-top:12px;font-size:13px;line-height:1.5"></div>
               </div>
             </div>
           </section>
@@ -1996,6 +1998,95 @@ html, body { max-width: 100%; overflow-x: clip; }
           if (m && m.classList.contains("open")) closeSolanaPayModal();
         }
       });
+
+      function bcBase58Encode(bytes) {
+        const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+        if (!bytes || bytes.length === 0) return "";
+        const digits = [0];
+        for (let i = 0; i < bytes.length; i++) {
+          let carry = bytes[i];
+          for (let j = 0; j < digits.length; j++) {
+            carry += digits[j] << 8;
+            digits[j] = carry % 58;
+            carry = (carry / 58) | 0;
+          }
+          while (carry > 0) {
+            digits.push(carry % 58);
+            carry = (carry / 58) | 0;
+          }
+        }
+        let out = "";
+        for (let i = 0; i < bytes.length && bytes[i] === 0; i++) out += "1";
+        for (let i = digits.length - 1; i >= 0; i--) out += ALPHABET[digits[i]];
+        return out;
+      }
+
+      async function claimDevnetRecovery() {
+        const btn = document.getElementById("claimDevnetBtn");
+        const hint = document.getElementById("phantomHint");
+        const out = document.getElementById("devnetRecoveryResult");
+        const input = document.getElementById("solAddress");
+        const cur = state && state.cards ? state.cards.find((c) => c.id === state.selectedId) : null;
+        if (!cur || !cur.id) {
+          out.textContent = "Select a frozen card first, then try again.";
+          return;
+        }
+        const provider = (window.solana && window.solana.isPhantom) ? window.solana : (window.phantom && window.phantom.solana);
+        if (!provider) {
+          out.textContent = "Install or unlock Phantom to sign and claim the devnet demo recovery payout.";
+          return;
+        }
+        const origLabel = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Requesting signature...";
+        out.textContent = "";
+        try {
+          const resp = await provider.connect();
+          const recipient = resp.publicKey.toString();
+          input.value = recipient;
+
+          const nRes = await fetch("/api/devnet/nonce", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cardId: cur.id, recipient })
+          });
+          const nData = await nRes.json().catch(() => ({}));
+          if (!nRes.ok || !nData.nonce) {
+            throw new Error(nData.error || `Nonce request failed (HTTP ${nRes.status})`);
+          }
+
+          const msgText = `BurnerCard devnet recovery\ncard:${cur.id}\nrecipient:${recipient}\nnonce:${nData.nonce}`;
+          const encoded = new TextEncoder().encode(msgText);
+          const signed = await provider.signMessage(encoded, "utf8");
+          const sigBytes = signed.signature ? signed.signature : signed;
+          const signature = bcBase58Encode(sigBytes);
+
+          btn.textContent = "Sending devnet USDC...";
+          const rRes = await fetch("/api/devnet/recover", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cardId: cur.id, recipient, nonce: nData.nonce, signature })
+          });
+          const rData = await rRes.json().catch(() => ({}));
+          if (!rRes.ok || !rData.ok) {
+            throw new Error(rData.error || `Devnet recovery failed (HTTP ${rRes.status})`);
+          }
+
+          const txUrl = (rData.explorerUrl && rData.explorerUrl.startsWith("https://explorer.solana.com/tx/")) ? rData.explorerUrl : "";
+          const disc = escHtml(rData.disclosure || "devnet demo; sandbox card balance is not withdrawn");
+          const amt = escHtml(String(rData.payoutUsdc ?? "1"));
+          const sigShort = escHtml(String(rData.signature || "").slice(0, 12) + "..." + String(rData.signature || "").slice(-8));
+          const linkHtml = txUrl ? ` <a href="${escHtml(txUrl)}" target="_blank" rel="noopener" style="color:var(--accent,#00d68f);text-decoration:underline">View on Solana Explorer</a>` : "";
+          out.innerHTML = `<div style="padding:10px 12px;border:1px solid rgba(0,214,143,.35);border-radius:10px;background:rgba(0,214,143,.07)"><strong>Sent ${amt} USDC (devnet)</strong> | ${sigShort}${linkHtml}<div style="color:var(--muted);font-size:12px;margin-top:4px">${disc}</div></div>`;
+          hint.textContent = "Devnet demo recovery completed for " + cur.id + ".";
+        } catch (err) {
+          out.innerHTML = `<div style="padding:10px 12px;border:1px solid rgba(255,90,90,.35);border-radius:10px;background:rgba(255,90,90,.07)">${escHtml(err.message || "Recovery failed")}</div>`;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = origLabel;
+        }
+      }
+
     </script>
 
 </body>
