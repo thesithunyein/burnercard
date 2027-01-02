@@ -245,6 +245,26 @@ export default {
       if (pathname === "/api/vibed/cards") {
         if (request.method === "GET") {
           const r = await vibedFetch(env, "/api/v1/cards");
+          const adminTok = (env.BURNERCARD_ADMIN_TOKEN || "").trim();
+          const isAdm = adminTok && (request.headers.get("authorization") || "") === `Bearer ${adminTok}`;
+          if (!isAdm && r.ok) {
+            const db = getD1(env);
+            const tok = getSessionToken(request);
+            if (!db || !tok) {
+              return json({ data: [], livemode: !(env.VIBED_API_KEY || "").trim().startsWith("vbd_live_") }, 200);
+            }
+            try {
+              const hash = await sha256Hex(tok);
+              const ownedRes = await db.prepare("SELECT card_id FROM card_owners WHERE owner_session_hash = ? AND card_id NOT LIKE 'pay:%'").bind(hash).all();
+              const ownedSet = new Set((ownedRes.results || []).map((x) => x.card_id));
+              const list = Array.isArray(r.data) ? r.data : (r.data?.data || r.data?.cards || []);
+              const filtered = list.filter((c) => ownedSet.has(c.id || c.card_id));
+              if (Array.isArray(r.data)) return json(filtered, 200);
+              return json({ ...r.data, data: filtered }, 200);
+            } catch {
+              return json({ data: [] }, 200);
+            }
+          }
           return json(r.data, r.status);
         }
         if (request.method === "POST") {
@@ -253,9 +273,11 @@ export default {
           }
           const body = await request.json().catch(() => ({}));
           const payload = {
-            type: "online",
-            ...body
+            type: body.type === "physical" ? "physical" : "online"
           };
+          if (body.name) payload.name = String(body.name).slice(0, 50);
+          if (body.email) payload.email = String(body.email).trim().slice(0, 120);
+          if (body.client_ref) payload.client_ref = String(body.client_ref).slice(0, 80);
           const idem = request.headers.get("idempotency-key") || `bc_${crypto.randomUUID()}`;
           const r = await vibedFetch(env, "/api/v1/cards", {
             method: "POST",

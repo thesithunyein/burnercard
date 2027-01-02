@@ -222,7 +222,7 @@ function makeFakeD1() {
           if (sql.includes("card_owners")) return owners.has(a[0]) ? { owner_session_hash: owners.get(a[0]) } : null;
           return null;
         },
-        async all() { return { results: rows.slice().reverse() }; },
+        async all() { if (sql.includes("card_owners")) return { results: Array.from(owners.entries()).filter(([, h]) => h === a[0]).map(([card_id]) => ({ card_id })) }; return { results: rows.slice().reverse() }; },
         async run() {
           if (sql.includes("webhook_events_log")) rows.push({ k: a[0], p: a[13] });
           if (sql.includes("INSERT OR IGNORE INTO card_owners")) { if (!owners.has(a[0])) owners.set(a[0], a[1]); } else if (sql.includes("INSERT OR REPLACE INTO card_owners")) owners.set(a[0], a[1]);
@@ -328,5 +328,24 @@ test("blocks stranger on sandbox payment simulate and sandbox transactions", asy
 
     const payAtk = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/sandbox/payments/pay_sb_A/pay", { method: "POST", headers: { "x-burnercard-session": "sessB" }, body: "{}" }), env);
     assert.equal(payAtk.status, 403);
+  } finally { globalThis.fetch = orig; }
+});
+
+test("GET /api/vibed/cards returns only cards owned by caller session", async () => {
+  const db = makeFakeD1();
+  const env = { ...makeEnv("vbd_test_mock"), burnercard_db: db };
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (u, init) => {
+    if (init?.method === "POST") return new Response(JSON.stringify({ card: { id: "card_list_A" } }), { status: 201 });
+    return new Response(JSON.stringify({ data: [{ id: "card_list_A", name: "Mine" }, { id: "card_list_B", name: "Other" }] }), { status: 200 });
+  };
+  try {
+    await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessA" }, body: JSON.stringify({ type: "online", name: "Mine", evil_field: 1 }) }), env);
+    const resA = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { headers: { "x-burnercard-session": "sessA" } }), env);
+    const dA = await resA.json();
+    assert.deepEqual(dA.data.map((c) => c.id), ["card_list_A"]);
+    const resB = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { headers: { "x-burnercard-session": "sessB" } }), env);
+    const dB = await resB.json();
+    assert.equal(dB.data.length, 0);
   } finally { globalThis.fetch = orig; }
 });
