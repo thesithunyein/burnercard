@@ -935,7 +935,7 @@ html, body { max-width: 100%; overflow-x: clip; }
                 
                 <div class="hero-recover-note" id="heroRecoverNote">
                   <span>Residual protection</span>
-                  <strong class="tnum" id="heroRecoverVal">Up to $0.00 USDC recoverable after freeze</strong>
+                  <strong class="tnum" id="heroRecoverVal">Provider card balance: $0.00</strong>
                 </div>
                 <div class="meta-grid">
                   <div class="stat-box">
@@ -1024,11 +1024,11 @@ html, body { max-width: 100%; overflow-x: clip; }
             <div class="panel" style="max-width:620px;margin:0 auto">
               <h2 style="margin:0 0 6px;font-size:20px;letter-spacing:-0.02em">Recover remaining balance</h2>
               <p style="margin:0 0 20px;color:var(--muted);font-size:14px">
-                Once a single-use card freezes, unused balance stays earmarked for return to your Solana USDC wallet.
+                Shows the remaining card balance reported by Vibed after a card freezes. Automated on-chain recovery back to a Solana wallet is planned for mainnet.
               </p>
 
               <div class="stat-box" style="margin-bottom:16px">
-                <div class="lbl">Estimated recoverable amount</div>
+                <div class="lbl">Remaining card balance (provider)</div>
                 <div class="val tnum" id="recoverPreview" style="font-size:26px">$0.00 USDC</div>
                 <div style="font-size:12.5px;color:var(--muted);margin-top:4px">
                   Calculated from your selected card's planned checkout limit.
@@ -1274,10 +1274,14 @@ html, body { max-width: 100%; overflow-x: clip; }
         document.getElementById("vcBadge").textContent = isActive ? "ACTIVE" : "FROZEN · PROTECTED";
         const hrVal = document.getElementById("heroRecoverVal");
         if (hrVal) {
-          const capNum = typeof cur.plannedCap === "number" ? cur.plannedCap : 0;
-          hrVal.textContent = isActive
-            ? `Up to $${capNum.toFixed(2)} USDC recoverable after freeze`
-            : `$${capNum.toFixed(2)} USDC earmarked for recovery`;
+          const balNum = typeof cur.balance_usd === "number"
+            ? cur.balance_usd
+            : (typeof cur.balanceUsd === "number" ? cur.balanceUsd : null);
+          hrVal.textContent = balNum !== null
+            ? (isActive
+                ? `Provider balance: $${balNum.toFixed(2)} (auto-freezes on 1st charge)`
+                : `Frozen · $${balNum.toFixed(2)} remaining on card (provider)`)
+            : (isActive ? "Active · auto-freezes on 1st charge" : "Frozen · no further charges allowed");
         }
         document.getElementById("vcBadge").className = "pill " + (isActive ? "pill-active" : "pill-frozen");
         document.getElementById("vcStatusText").textContent = isActive ? "Active" : "Frozen";
@@ -1663,7 +1667,7 @@ html, body { max-width: 100%; overflow-x: clip; }
           if (fBody) {
             fBody.innerHTML =
               "Your single-use card was frozen after a <strong>$" + chargeAmt.toFixed(2) +
-              "</strong> charge settled, blocking any future payments. Unused funds are ready to recover to your wallet.";
+              "</strong> charge settled, blocking any future payments. No further charges can settle on this card.";
           }
           if (fMeta) {
             fMeta.innerHTML = "Verified " + verifiedDate + " &middot; Ref: <code>" + refCode + "</code>";
@@ -1779,7 +1783,7 @@ html, body { max-width: 100%; overflow-x: clip; }
           </svg>
         </div>
         <h3 class="bc-freeze-title" id="freezeModalTitle">Card frozen automatically</h3>
-        <p class="bc-freeze-body" id="freezeModalBody">Your single-use card was frozen after a charge settled, blocking any future payments. Unused funds are ready to recover to your wallet.</p>
+        <p class="bc-freeze-body" id="freezeModalBody">Your single-use card was frozen after a charge settled, blocking any future payments. No further charges can settle on this card.</p>
         <div class="bc-freeze-meta">
           <span id="freezeModalMeta">Verified</span>
           <button type="button" class="bc-info-btn" id="freezeInfoBtn" title="View verification details" aria-label="View verification details" onclick="toggleFreezeDetails()">i</button>

@@ -62,8 +62,8 @@ BurnerCard reports its runtime mode transparently at `GET /api/status` so judges
 | Provider Webhook Handler (`POST /api/webhooks/vibed`) | **Live** | Strictly verifies `x-vibed-signature` (HMAC-SHA256) against the raw body; handles `card.transaction`, `card.charge.settled`, and `transaction.authorized` while ignoring `declined`, `failed`, `reversed`, or canceled statuses |
 | Self-Signed Lifecycle Test (`POST /api/verify/webhook-freeze`) | **Live (Test Path)** | Generates and verifies an internal HMAC-SHA256 test event locally, then calls Vibed's live `/freeze` endpoint; clearly distinct from provider-signed purchase webhooks |
 | In-App Freeze Modal & Receipt Export | **Live** | Centered **Card frozen automatically** modal with clickable `i` info icon for proof details and downloadable `burnercard-receipt-<cardId>.json` |
-| Planned Cap Tracking & Unused-Balance Recovery | **Sandbox Preview** | `plannedCap` is tracked locally in `/app` (`localStorage`); mainnet Solana USDC funding (`POST /api/v1/payments`) and automated on-chain recovery transfers are not implemented on mainnet (native Vibed `POST /payments` invoice flow works in sandbox `livemode: false`; automated on-chain recovery transfers back to user wallets are not implemented) while `livemode: false` |
-| Multi-user Database Persistence | **Live (D1 webhooks)** | Browser `localStorage` persistence is live in `/app`; `schema.sql` is ready to bind to Cloudflare D1 (`burnercard-db`) |
+| Native USDC Checkout & Unused-Balance Recovery | **Partial (Sandbox)** | Native Vibed `POST /api/v1/payments` USDC-on-Solana invoices work in sandbox (`livemode: false`); automated on-chain recovery transfers back to user wallets are not implemented |
+| Multi-user Database Persistence | **Live (D1 webhooks)** | Cloudflare D1 (`burnercard-db`) is bound and live for `webhook_events_log` persistence and deduplication; card ownership and recovery tables remain in `schema.sql` for multi-user rollout |
 
 ## 60-Second Judge Script
 
@@ -129,8 +129,8 @@ burnercard/
 │   ├── dev-server.mjs          # Local Node development server
 │   └── worker.mjs              # Cloudflare Workers entry (assets + /api/* routes)
 ├── tests/
-│   └── burnercard.test.mjs
-│   └── payments-webhook.test.mjs  # Real worker.fetch() webhook, retry, regex & live-mode tests     # 9 unit tests (node --test)
+│   ├── burnercard.test.mjs          # 9 core lifecycle & signature unit tests
+│   └── payments-webhook.test.mjs    # 10 real worker.fetch() webhook, retry & live-mode tests
 ├── web/
 │   ├── index.html              # Commercial landing page
 │   ├── app.html                # Card workspace (/app) with custom top-up & freeze modals
