@@ -260,7 +260,7 @@ export default {
               const list = Array.isArray(r.data) ? r.data : (r.data?.data || r.data?.cards || []);
               const filtered = list.filter((c) => ownedSet.has(c.id || c.card_id));
               if (Array.isArray(r.data)) return json(filtered, 200);
-              return json({ ...r.data, data: filtered }, 200);
+              return json({ data: filtered, livemode: r.data?.livemode }, 200);
             } catch {
               return json({ data: [] }, 200);
             }

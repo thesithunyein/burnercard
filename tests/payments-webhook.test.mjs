@@ -350,3 +350,25 @@ test("GET /api/vibed/cards returns only cards owned by caller session", async ()
     assert.equal(dB.data.length, 0);
   } finally { globalThis.fetch = orig; }
 });
+
+test("GET /api/vibed/cards filters { cards: [...] } shape without leaking raw cards array", async () => {
+  const db = makeFakeD1();
+  const env = { ...makeEnv("vbd_test_mock"), burnercard_db: db };
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (u, init) => {
+    if (init?.method === "POST") return new Response(JSON.stringify({ card: { id: "card_sh_A" } }), { status: 201 });
+    return new Response(JSON.stringify({ cards: [{ id: "card_sh_A" }, { id: "card_sh_OTHER" }], livemode: false }), { status: 200 });
+  };
+  try {
+    const pRes = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-burnercard-session": "sessShA", "cf-connecting-ip": "10.0.0.28" },
+      body: JSON.stringify({ type: "online" })
+    }), env);
+    assert.equal(pRes.status, 201);
+    const resB = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { headers: { "x-burnercard-session": "sessShB" } }), env);
+    const dB = await resB.json();
+    assert.equal(dB.cards, undefined);
+    assert.deepEqual(dB.data, []);
+  } finally { globalThis.fetch = orig; }
+});
