@@ -18,7 +18,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Solana-USDC-162A22?style=flat-square" alt="Solana USDC" />
   <img src="https://img.shields.io/badge/Runtime-Cloudflare_Workers-F38020?style=flat-square" alt="Cloudflare Workers" />
-  <img src="https://img.shields.io/badge/Tests-16%2F16_passing-34D399?style=flat-square" alt="16/16 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-19%2F19_passing-34D399?style=flat-square" alt="19/19 Tests Passing" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
 </p>
 
@@ -48,7 +48,7 @@ Instead of handing out your primary debit or credit card to free trials, unfamil
 | **Problem** | Free trials silently convert into recurring charges, unfamiliar checkouts leak card numbers, and users lose track of idle funds sitting across disposable or per-subscription cards. |
 | **Why BurnerCard** | Unlike generic spend guards or manual per-subscription cards that require users to remember to freeze or withdraw, BurnerCard focuses on a strict **single-charge lifecycle**: issue card, top up exact amount, auto-freeze on settled charge webhook, and track unused balance for recovery. |
 | **Who It's For** | Everyday shoppers trying new online merchants, developers testing paid APIs and SaaS trials, and crypto-native users exploring USDC spending on Solana. |
-| **What It Ships** | A live Cloudflare Workers web app (`https://burnercard.sithunyein.com`), a zero-login `/app` virtual card dashboard, an honest `/api/status` health endpoint, a live Vibed Cards Sandbox API proxy (`vbd_test_`), an HMAC-SHA256 webhook handler (`POST /api/webhooks/vibed`), downloadable JSON receipts, and a `16/16` passing Node test suite. |
+| **What It Ships** | A live Cloudflare Workers web app (`https://burnercard.sithunyein.com`), a zero-login `/app` virtual card dashboard, an honest `/api/status` health endpoint, a live Vibed Cards Sandbox API proxy (`vbd_test_`), an HMAC-SHA256 webhook handler (`POST /api/webhooks/vibed`), downloadable JSON receipts, and a `19/19` passing Node test suite. |
 
 ## Honest Integration Status
 
@@ -63,7 +63,7 @@ BurnerCard reports its runtime mode transparently at `GET /api/status` so judges
 | Self-Signed Lifecycle Test (`POST /api/verify/webhook-freeze`) | **Live (Test Path)** | Generates and verifies an internal HMAC-SHA256 test event locally, then calls Vibed's live `/freeze` endpoint; clearly distinct from provider-signed purchase webhooks |
 | In-App Freeze Modal & Receipt Export | **Live** | Centered **Card frozen automatically** modal with clickable `i` info icon for proof details and downloadable `burnercard-receipt-<cardId>.json` |
 | Planned Cap Tracking & Unused-Balance Recovery | **Sandbox Preview** | `plannedCap` is tracked locally in `/app` (`localStorage`); mainnet Solana USDC funding (`POST /api/v1/payments`) and automated on-chain recovery transfers are not implemented on mainnet (native Vibed `POST /payments` invoice flow works in sandbox `livemode: false`; automated on-chain recovery transfers back to user wallets are not implemented) while `livemode: false` |
-| Multi-user Database Persistence | **Schema Ready** | Browser `localStorage` persistence is live in `/app`; `schema.sql` is ready to bind to Cloudflare D1 (`burnercard-db`) |
+| Multi-user Database Persistence | **Live (D1 webhooks)** | Browser `localStorage` persistence is live in `/app`; `schema.sql` is ready to bind to Cloudflare D1 (`burnercard-db`) |
 
 ## 60-Second Judge Script
 
@@ -129,7 +129,8 @@ burnercard/
 │   ├── dev-server.mjs          # Local Node development server
 │   └── worker.mjs              # Cloudflare Workers entry (assets + /api/* routes)
 ├── tests/
-│   └── burnercard.test.mjs     # 9 unit tests (node --test)
+│   └── burnercard.test.mjs
+│   └── payments-webhook.test.mjs  # Real worker.fetch() webhook, retry, regex & live-mode tests     # 9 unit tests (node --test)
 ├── web/
 │   ├── index.html              # Commercial landing page
 │   ├── app.html                # Card workspace (/app) with custom top-up & freeze modals
@@ -217,7 +218,7 @@ Live sandbox testing revealed Vibed emits a `card.transaction` event with `is_cr
 Requires **Node.js 20+**. Zero external npm dependencies are required to run or test.
 
 ```bash
-# Run all 16 unit tests (9 core + 7 payments/webhook)
+# Run all 19 unit tests (9 core + 10 worker/payments/webhook)
 npm test
 
 # Start local dev server

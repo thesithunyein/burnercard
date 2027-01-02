@@ -400,6 +400,8 @@ export default {
       // Read-only sanitized recent webhook log (for judge verification)
       if (pathname === "/api/webhooks/recent") {
         if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+        const liveGuard = requireLiveMutationAuth(request, env);
+        if (liveGuard) return liveGuard;
         const db = getD1(env);
         if (db) {
           try {

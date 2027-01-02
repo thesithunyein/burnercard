@@ -202,3 +202,11 @@ test("omits balanceUsd on GET /api/status in live mode", async () => {
     globalThis.fetch = origFetch;
   }
 });
+
+test("blocks anonymous GET /api/webhooks/recent in live mode (vbd_live_)", async () => {
+  const res = await worker.fetch(
+    new Request("https://burnercard.sithunyein.com/api/webhooks/recent", { method: "GET" }),
+    makeEnv("vbd_live_real_key")
+  );
+  assert.equal(res.status, 403);
+});

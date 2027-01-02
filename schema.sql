@@ -64,3 +64,23 @@ CREATE TABLE IF NOT EXISTS webhook_events (
 
 CREATE INDEX IF NOT EXISTS idx_payments_card ON payments(card_id);
 CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
+
+CREATE TABLE IF NOT EXISTS webhook_events_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  dedupe_key TEXT,
+  event_id TEXT,
+  event_type TEXT NOT NULL,
+  source TEXT,
+  livemode INTEGER DEFAULT 0,
+  card_id TEXT,
+  payment_id TEXT,
+  amount_usd REAL,
+  tx_status TEXT,
+  tx_type TEXT,
+  description TEXT,
+  action TEXT,
+  freeze_http_status INTEGER,
+  processed INTEGER NOT NULL DEFAULT 0,
+  processed_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_wel_dedupe ON webhook_events_log (dedupe_key, processed);

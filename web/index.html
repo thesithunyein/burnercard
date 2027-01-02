@@ -1474,7 +1474,7 @@ html, body {
           <h1>Spend once.<br />Burn the card.</h1>
           <p class="hero-sub">
             Create disposable virtual cards with an exact USDC limit. After one payment lands,
-            the card freezes automatically and every unused cent stays recoverable.
+            the card freezes automatically and every subsequent charge is blocked automatically.
           </p>
           <div class="hero-actions">
             <a href="/app" class="btn-pill btn-white">Create a card</a>
@@ -1651,7 +1651,7 @@ html, body {
               </div>
             </div>
             <h3>Unused balance tracking</h3>
-            <p>Any leftover balance below the card limit unlocks right after freeze and returns to your wallet.</p>
+            <p>Any leftover balance below the card limit shows remaining card balance after freeze (on-chain wallet return is planned for mainnet).</p>
           </div>
         </div>
       </div>
@@ -1728,7 +1728,7 @@ html, body {
           <div class="eyebrow">Real-time visibility</div>
           <h2>See every charge and<br />freeze the moment it hits</h2>
           <p style="color:var(--muted);font-size:16px;line-height:1.58;margin:0 0 22px">
-            Every issuance, authorization, auto-freeze webhook, and USDC recovery lands in one clean timeline.
+            Every issuance, authorization, auto-freeze webhook, and and card status update land in one clean timeline.
           </p>
           <ul style="list-style:none;padding:0;margin:0 0 26px;display:grid;gap:12px;font-size:14px;color:var(--ink)">
             <li>● Exact dollar cap enforced per card</li>
@@ -1890,7 +1890,7 @@ html, body {
               <div class="how-num">03</div>
               <div>
                 <h3>Auto-freeze &amp; recover</h3>
-                <p>The card locks after the first charge and every unspent cent returns to your wallet.</p>
+                <p>The card locks after the first charge and remaining card balance stays visible after freeze (on-chain recovery is roadmap).</p>
               </div>
             </div>
           </div>
@@ -1979,7 +1979,7 @@ html, body {
               <span class="faq-icon">+</span>
             </button>
             <div class="faq-a">
-              Yes. Once a card is frozen (automatically after one payment or manually by you), the entire unspent balance unlocks and returns to your Solana wallet.
+              You can freeze any active card in one click inside the workspace so no further charges go through. Automated on-chain recovery transfers to a Solana wallet are not implemented in sandbox.
             </div>
           </div>
 
