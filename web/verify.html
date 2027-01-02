@@ -165,7 +165,7 @@ html, body { max-width: 100%; overflow-x: clip; }
         <div class="card">
           <div class="eyebrow">Solana USDC recovery path</div>
           <p style="margin:6px 0 8px;font-size:14px">
-            Illustration only (not executed on this test card): e.g. <strong>$24.99 loaded − $18.40 spent = $6.59 unused</strong>. Automated on-chain recovery transfers to a Solana wallet are not implemented in sandbox (<span class="mono">livemode: false</span>).
+            Illustration only (not executed on this test card): e.g. <strong>$24.99 loaded − $18.40 spent = $6.59 unused</strong>. A capped Solana Devnet recovery demo (max 1.00 USDC; sandbox card balance is not withdrawn) is live; mainnet recovery is not implemented (<span class="mono">livemode: false</span>).
           </p>
           <div class="sol-row">
             <input id="solAddr" class="sol-input mono" type="text" placeholder="Optional Solana recovery address" />
@@ -319,7 +319,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 
           const dest = document.getElementById("solAddr").value.trim();
           const destNote = dest ? ` → ${dest.slice(0, 6)}...${dest.slice(-4)}` : "";
-          note.innerHTML = `<strong>Live sandbox flow passed.</strong> Issued <span class="mono">${cardId}</span>, froze live on Vibed servers (<span class="mono">status: "${frozen.status}"</span>), and confirmed live sandbox API balance (<strong>${balStr}</strong>). On-chain Solana recovery transfer is not implemented in sandbox${destNote}.`;
+          note.innerHTML = `<strong>Live sandbox flow passed.</strong> Issued <span class="mono">${cardId}</span>, froze live on Vibed servers (<span class="mono">status: "${frozen.status}"</span>), and confirmed live sandbox API balance (<strong>${balStr}</strong>). Capped Solana Devnet recovery demo live (mainnet not implemented)${destNote}.`;
           
         } catch (err) {
           note.innerHTML = `<strong>Check stopped:</strong> ${String(err.message || err)}`;

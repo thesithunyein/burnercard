@@ -73,7 +73,7 @@ export async function verifySolanaSignature(recipientBase58, messageText, signat
   return crypto.subtle.verify("Ed25519", key, sigBytes, msgBytes);
 }
 
-export async function sendDevnetUsdc(env, recipientBase58, amountUsdc) {
+export async function sendDevnetUsdc(env, recipientBase58, amountUsdc, onSent = null) {
   const rawSecret = (env?.DEVNET_TREASURY_SECRET_KEY || "").trim();
   if (!rawSecret) throw new Error("DEVNET_TREASURY_SECRET_KEY is not configured.");
   const rpcUrl = (env?.SOLANA_DEVNET_RPC_URL || "").trim() || null;
@@ -120,7 +120,12 @@ export async function sendDevnetUsdc(env, recipientBase58, amountUsdc) {
     { encoding: "base64", skipPreflight: false, preflightCommitment: "confirmed" }
   ], rpcUrl);
 
-  // Poll for confirmed/finalized status (only return Explorer link once confirmed)
+  const explorerUrl = `https://explorer.solana.com/tx/${signature}?cluster=devnet`;
+  if (typeof onSent === "function") {
+    await onSent(signature, explorerUrl);
+  }
+
+  // Poll for confirmed/finalized status (only return confirmed once finalized/confirmed)
   let confirmed = false;
   for (let i = 0; i < 15; i++) {
     await new Promise((r) => setTimeout(r, 1000));
@@ -132,11 +137,9 @@ export async function sendDevnetUsdc(env, recipientBase58, amountUsdc) {
       break;
     }
   }
-  if (!confirmed) {
-    throw new Error(`Transaction sent but not yet confirmed: ${signature}`);
-  }
   return {
     signature,
-    explorerUrl: `https://explorer.solana.com/tx/${signature}?cluster=devnet`
+    explorerUrl,
+    confirmed
   };
 }

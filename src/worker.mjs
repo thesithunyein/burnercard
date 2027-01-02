@@ -625,8 +625,14 @@ export default {
         const payoutUsdc = Number(Math.min(balUsd, MAX_PAYOUT_USDC).toFixed(6));
 
         const dayPrefix = new Date().toISOString().slice(0, 10);
+        const sessCnt = await db.prepare(
+          "SELECT COUNT(*) AS cnt FROM devnet_recovery_events WHERE owner_session_hash = ? AND created_at LIKE ? AND status IN ('reserved','pending','confirmed')"
+        ).bind(ownerHash, `${dayPrefix}%`).first();
+        if (Number(sessCnt?.cnt || 0) >= 2) {
+          return json({ error: "Per-session daily devnet payout limit (2) reached." }, 429);
+        }
         const sumRow = await db.prepare(
-          "SELECT COALESCE(SUM(amount_usdc), 0) AS total FROM devnet_recovery_events WHERE created_at LIKE ? AND status IN ('reserved','confirmed')"
+          "SELECT COALESCE(SUM(amount_usdc), 0) AS total FROM devnet_recovery_events WHERE created_at LIKE ? AND status IN ('reserved','pending','confirmed')"
         ).bind(`${dayPrefix}%`).first();
         if (Number(sumRow?.total || 0) + payoutUsdc > DAILY_CAP_USDC) {
           return json({ error: "Daily devnet recovery demo cap reached." }, 429);
@@ -643,7 +649,31 @@ export default {
         }
 
         try {
-          const sent = await sendDevnetUsdc(env, recipient, payoutUsdc);
+          let sentSig = null;
+          let sentUrl = null;
+          const sent = await sendDevnetUsdc(env, recipient, payoutUsdc, async (sig, url) => {
+            sentSig = sig;
+            sentUrl = url;
+            await db.prepare(
+              "UPDATE devnet_recovery_events SET status = 'pending', tx_signature = ?, explorer_url = ?, updated_at = ? WHERE card_id = ?"
+            ).bind(sig, url, new Date().toISOString(), cardId).run();
+          });
+          if (!sent.confirmed) {
+            return json({
+              ok: true,
+              pending: true,
+              network: "solana-devnet",
+              disclosure: "devnet demo; sandbox card balance is not withdrawn",
+              cardId,
+              recipient,
+              cardBalanceUsd: balUsd,
+              payoutUsdc,
+              capped: balUsd > MAX_PAYOUT_USDC,
+              signature: sent.signature,
+              explorerUrl: sent.explorerUrl,
+              status: "pending"
+            }, 202);
+          }
           await db.prepare(
             "UPDATE devnet_recovery_events SET status = 'confirmed', tx_signature = ?, explorer_url = ?, updated_at = ? WHERE card_id = ?"
           ).bind(sent.signature, sent.explorerUrl, new Date().toISOString(), cardId).run();
@@ -661,9 +691,10 @@ export default {
             status: "confirmed"
           });
         } catch (err) {
+          const failStatus = sentSig ? "pending" : "failed";
           await db.prepare(
-            "UPDATE devnet_recovery_events SET status = 'failed', updated_at = ? WHERE card_id = ?"
-          ).bind(new Date().toISOString(), cardId).run();
+            "UPDATE devnet_recovery_events SET status = ?, updated_at = ? WHERE card_id = ?"
+          ).bind(failStatus, new Date().toISOString(), cardId).run();
           return json({ error: err instanceof Error ? err.message : "Devnet payout failed.", cardId, status: "failed" }, 502);
         }
       }

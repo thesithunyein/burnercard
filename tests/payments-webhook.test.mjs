@@ -372,3 +372,18 @@ test("GET /api/vibed/cards filters { cards: [...] } shape without leaking raw ca
     assert.deepEqual(dB.data, []);
   } finally { globalThis.fetch = orig; }
 });
+
+test("devnet recovery routes are disabled (403) in live mode (vbd_live_)", async () => {
+  const env = makeEnv("vbd_live_real_key");
+  const r1 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/devnet/nonce", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardId: "card_1" }) }), env);
+  assert.equal(r1.status, 403);
+  const r2 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/devnet/recover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardId: "card_1", recipient: "x", nonce: "n", signature: "s" }) }), env);
+  assert.equal(r2.status, 403);
+});
+
+test("devnet nonce rejects stranger or unowned card with 403", async () => {
+  const db = makeFakeD1();
+  const env = { ...makeEnv("vbd_test_mock"), burnercard_db: db };
+  const r1 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/devnet/nonce", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "stranger" }, body: JSON.stringify({ cardId: "card_unowned" }) }), env);
+  assert.equal(r1.status, 403);
+});
