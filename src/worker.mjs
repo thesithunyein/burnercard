@@ -334,6 +334,14 @@ export default {
           const r = await vibedFetch(env, `/api/v1/cards/${encodeURIComponent(cardId)}/transactions`);
           return json(r.data, r.status);
         }
+        if (request.method === "POST") {
+          const adminTok = (env.BURNERCARD_ADMIN_TOKEN || "").trim();
+          const isAdm = adminTok && (request.headers.get("authorization") || "") === `Bearer ${adminTok}`;
+          if (!isAdm) {
+            const own = await d1CheckCardOwner(env, cardId, getSessionToken(request));
+            if (!own.allowed) return json({ error: "Card belongs to a different session." }, 403);
+          }
+        }
         if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
         const liveGuard = requireLiveMutationAuth(request, env);
         if (liveGuard) return liveGuard;
