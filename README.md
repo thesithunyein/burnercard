@@ -18,7 +18,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Solana-USDC-162A22?style=flat-square" alt="Solana USDC" />
   <img src="https://img.shields.io/badge/Runtime-Cloudflare_Workers-F38020?style=flat-square" alt="Cloudflare Workers" />
-  <img src="https://img.shields.io/badge/Tests-30%2F30_passing-34D399?style=flat-square" alt="30/30 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-30%2F30_passing-34D399?style=flat-square" alt="36/36 Tests Passing" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
 </p>
 
@@ -48,7 +48,7 @@ Instead of handing out your primary debit or credit card to free trials, unfamil
 | **Problem** | Free trials silently convert into recurring charges, unfamiliar checkouts leak card numbers, and users lose track of idle funds sitting across disposable or per-subscription cards. |
 | **Why BurnerCard** | Unlike generic spend guards or manual per-subscription cards that require users to remember to freeze or withdraw, BurnerCard focuses on a strict **single-charge lifecycle**: issue card, top up exact amount, auto-freeze on settled charge webhook, and track unused balance for recovery. |
 | **Who It's For** | Everyday shoppers trying new online merchants, developers testing paid APIs and SaaS trials, and crypto-native users exploring USDC spending on Solana. |
-| **What It Ships** | A live Cloudflare Workers web app (`https://burnercard.sithunyein.com`), a zero-login `/app` virtual card dashboard, an honest `/api/status` health endpoint, a live Vibed Cards Sandbox API proxy (`vbd_test_`), an HMAC-SHA256 webhook handler (`POST /api/webhooks/vibed`), downloadable JSON receipts, and a `30/30` passing Node test suite. |
+| **What It Ships** | A live Cloudflare Workers web app (`https://burnercard.sithunyein.com`), a zero-login `/app` virtual card dashboard, an honest `/api/status` health endpoint, a live Vibed Cards Sandbox API proxy (`vbd_test_`), an HMAC-SHA256 webhook handler (`POST /api/webhooks/vibed`), downloadable JSON receipts, and a `36/36` passing Node test suite. |
 
 ## Honest Integration Status
 
@@ -267,3 +267,5 @@ See **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** for community and contributor s
 ## License
 
 Released under the **[MIT License](LICENSE)**.
+
+- **Pending payout recheck:** `GET /api/devnet/status?cardId=<id>` polls Solana `getSignatureStatuses` and transitions `pending` rows to `confirmed` or `failed`. Atomic D1 caps enforce 10 USDC/day global, 2/day per session, and 2/day per IP (`devnet_ip_limits`).
