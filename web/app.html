@@ -1410,14 +1410,33 @@ html, body { max-width: 100%; overflow-x: clip; }
 
       function selectCard(id) {
         setTimeout(loadSelectedTransactions, 20);
+        setTimeout(refreshSelectedCardBalance, 30);
         state.selectedId = id;
         renderCards();
       }
 
+      async function refreshSelectedCardBalance() {
+        const cur = state.cards.find((c) => c.id === state.selectedId);
+        if (!cur || !cur.id) return;
+        try {
+          const r = await fetch(`/api/vibed/cards/${encodeURIComponent(cur.id)}`, { cache: "no-store" });
+          if (!r.ok) return;
+          const d = await r.json().catch(() => ({}));
+          const cardObj = d.card || d;
+          const bal = typeof cardObj.balance_usd === "number" ? cardObj.balance_usd : (typeof cardObj.balanceUsd === "number" ? cardObj.balanceUsd : null);
+          if (bal !== null) cur.balance_usd = bal;
+          if (cardObj.status) cur.status = cardObj.status;
+          renderCards();
+          updateRecoveryPreview();
+        } catch {}
+      }
+
       function updateRecoveryPreview() {
         const cur = state.cards.find((c) => c.id === state.selectedId);
-        const cap = cur && typeof cur.plannedCap === "number" ? cur.plannedCap : 0;
-        document.getElementById("recoverPreview").textContent = `$${cap.toFixed(2)} USDC`;
+        const bal = cur && typeof cur.balance_usd === "number"
+          ? cur.balance_usd
+          : (cur && typeof cur.balanceUsd === "number" ? cur.balanceUsd : null);
+        document.getElementById("recoverPreview").textContent = bal !== null ? `$${bal.toFixed(2)}` : "—";
       }
 
       async function refreshStatus() {
