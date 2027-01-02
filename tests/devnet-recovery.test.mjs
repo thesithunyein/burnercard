@@ -91,13 +91,15 @@ async function sha256(str) {
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+import { createPrivateKey, sign as cryptoSign } from "node:crypto";
 function signMsg(kp, text) {
-  const secret = kp.secretKey;
-  return bs58.encode(naclSign(new TextEncoder().encode(text), secret));
+  const pkcs8 = Buffer.concat([
+    Buffer.from("302e020100300506032b657004220420", "hex"),
+    Buffer.from(kp.secretKey.subarray(0, 32))
+  ]);
+  const keyObj = createPrivateKey({ key: pkcs8, format: "der", type: "pkcs8" });
+  return bs58.encode(cryptoSign(null, Buffer.from(text, "utf8"), keyObj));
 }
-
-import nacl from "tweetnacl";
-const naclSign = (msg, sec) => nacl.sign.detached(msg, sec);
 
 const treasuryKp = Keypair.generate();
 function makeEnv(db) {
