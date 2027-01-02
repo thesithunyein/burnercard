@@ -15,8 +15,6 @@ export const MAX_PAYOUT_USDC = 1.0;
 export const DAILY_CAP_USDC = 10.0;
 
 const FALLBACK_RPCS = [
-  "https://devnet.helius-rpc.com/?api-key=15319bf4-5b40-4958-ac8d-6313aa55eb92",
-  "https://solana-devnet.drpc.org",
   "https://api.devnet.solana.com"
 ];
 
