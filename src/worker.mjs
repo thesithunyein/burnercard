@@ -1,3 +1,4 @@
+import { DEVNET_USDC_MINT, MAX_PAYOUT_USDC, DAILY_CAP_USDC, getTreasuryPublicKey, buildRecoveryMessage, verifySolanaSignature, sendDevnetUsdc } from "./devnet-recovery.mjs";
 ﻿import { getProviderMode, verifyWebhookSignature } from "./core.mjs";
 
 
@@ -538,6 +539,133 @@ export default {
           } catch {}
         }
         return json({ ok: true, persistence: "memory", count: recentWebhookEvents.length, events: recentWebhookEvents });
+      }
+
+
+      // === Step 4: Capped Solana Devnet USDC Recovery (sandbox demo only) ===
+      if (pathname === "/api/devnet/info") {
+        if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+        return json({
+          network: "solana-devnet",
+          usdcMint: DEVNET_USDC_MINT,
+          treasuryPublicKey: getTreasuryPublicKey(env),
+          maxPayoutUsdc: MAX_PAYOUT_USDC,
+          dailyCapUsdc: DAILY_CAP_USDC,
+          enabled: (env.VIBED_API_KEY || "").trim().startsWith("vbd_test_") && Boolean((env.DEVNET_TREASURY_SECRET_KEY || "").trim()),
+          disclosure: "devnet demo; sandbox card balance is not withdrawn"
+        });
+      }
+
+      if (pathname === "/api/devnet/nonce") {
+        if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+        if (!(env.VIBED_API_KEY || "").trim().startsWith("vbd_test_")) {
+          return json({ error: "Devnet recovery demo is disabled outside vbd_test_ mode." }, 403);
+        }
+        const body = await request.json().catch(() => ({}));
+        const cardId = String(body.cardId || "").trim();
+        if (!cardId) return json({ error: "cardId is required" }, 400);
+        const tok = getSessionToken(request);
+        const own = await d1CheckCardOwner(env, cardId, tok);
+        if (!own.allowed) return json({ error: own.reason || "Forbidden." }, 403);
+        const db = getD1(env);
+        const nonce = crypto.randomUUID().replace(/-/g, "");
+        const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+        await db.prepare(
+          "INSERT INTO recovery_nonces (nonce, card_id, owner_session_hash, expires_at, used) VALUES (?, ?, ?, ?, 0)"
+        ).bind(nonce, cardId, await sha256Hex(tok), expiresAt).run();
+        return json({ nonce, cardId, expiresAt });
+      }
+
+      if (pathname === "/api/devnet/recover") {
+        if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+        if (!(env.VIBED_API_KEY || "").trim().startsWith("vbd_test_")) {
+          return json({ error: "Devnet recovery demo is disabled outside vbd_test_ mode." }, 403);
+        }
+        const body = await request.json().catch(() => ({}));
+        const cardId = String(body.cardId || "").trim();
+        const recipient = String(body.recipient || "").trim();
+        const nonce = String(body.nonce || "").trim();
+        const signature = String(body.signature || "").trim();
+        if (!cardId || !recipient || !nonce || !signature) {
+          return json({ error: "cardId, recipient, nonce, and signature are required." }, 400);
+        }
+        const tok = getSessionToken(request);
+        const own = await d1CheckCardOwner(env, cardId, tok);
+        if (!own.allowed) return json({ error: own.reason || "Forbidden." }, 403);
+
+        const db = getD1(env);
+        const ownerHash = await sha256Hex(tok);
+        const nRow = await db.prepare(
+          "SELECT nonce, card_id, owner_session_hash, expires_at, used FROM recovery_nonces WHERE nonce = ? LIMIT 1"
+        ).bind(nonce).first();
+        if (!nRow || nRow.used !== 0 || nRow.card_id !== cardId || nRow.owner_session_hash !== ownerHash || nRow.expires_at < new Date().toISOString()) {
+          return json({ error: "Invalid, expired, or already-used nonce." }, 400);
+        }
+        const consume = await db.prepare(
+          "UPDATE recovery_nonces SET used = 1 WHERE nonce = ? AND used = 0"
+        ).bind(nonce).run();
+        if (consume?.meta && consume.meta.changes === 0) {
+          return json({ error: "Nonce already used." }, 409);
+        }
+
+        const message = buildRecoveryMessage(cardId, recipient, nonce);
+        const sigOk = await verifySolanaSignature(recipient, message, signature).catch(() => false);
+        if (!sigOk) return json({ error: "Invalid Solana wallet signature." }, 401);
+
+        const cardRes = await vibedFetch(env, `/api/v1/cards/${encodeURIComponent(cardId)}`);
+        if (!cardRes.ok) return json({ error: "Unable to read card from Vibed." }, 502);
+        const cardObj = cardRes.data?.card || cardRes.data || {};
+        if (String(cardObj.status || "").toLowerCase() !== "frozen" && cardObj.frozen !== true) {
+          return json({ error: "Card must be frozen before requesting devnet recovery." }, 400);
+        }
+        const balUsd = Number(cardObj.balance_usd ?? cardObj.balanceUsd ?? 0);
+        if (!Number.isFinite(balUsd) || balUsd <= 0) {
+          return json({ error: "No remaining card balance to mirror on devnet." }, 400);
+        }
+        const payoutUsdc = Number(Math.min(balUsd, MAX_PAYOUT_USDC).toFixed(6));
+
+        const dayPrefix = new Date().toISOString().slice(0, 10);
+        const sumRow = await db.prepare(
+          "SELECT COALESCE(SUM(amount_usdc), 0) AS total FROM devnet_recovery_events WHERE created_at LIKE ? AND status IN ('reserved','confirmed')"
+        ).bind(`${dayPrefix}%`).first();
+        if (Number(sumRow?.total || 0) + payoutUsdc > DAILY_CAP_USDC) {
+          return json({ error: "Daily devnet recovery demo cap reached." }, 429);
+        }
+
+        // Reserve unique card_id row BEFORE sending so double-clicks can never pay twice
+        const now = new Date().toISOString();
+        try {
+          await db.prepare(
+            "INSERT INTO devnet_recovery_events (card_id, owner_session_hash, recipient_address, amount_usdc, nonce, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'reserved', ?, ?)"
+          ).bind(cardId, ownerHash, recipient, payoutUsdc, nonce, now, now).run();
+        } catch {
+          return json({ error: "Devnet payout already reserved or completed for this card." }, 409);
+        }
+
+        try {
+          const sent = await sendDevnetUsdc(env, recipient, payoutUsdc);
+          await db.prepare(
+            "UPDATE devnet_recovery_events SET status = 'confirmed', tx_signature = ?, explorer_url = ?, updated_at = ? WHERE card_id = ?"
+          ).bind(sent.signature, sent.explorerUrl, new Date().toISOString(), cardId).run();
+          return json({
+            ok: true,
+            network: "solana-devnet",
+            disclosure: "devnet demo; sandbox card balance is not withdrawn",
+            cardId,
+            recipient,
+            cardBalanceUsd: balUsd,
+            payoutUsdc,
+            capped: balUsd > MAX_PAYOUT_USDC,
+            signature: sent.signature,
+            explorerUrl: sent.explorerUrl,
+            status: "confirmed"
+          });
+        } catch (err) {
+          await db.prepare(
+            "UPDATE devnet_recovery_events SET status = 'failed', updated_at = ? WHERE card_id = ?"
+          ).bind(new Date().toISOString(), cardId).run();
+          return json({ error: err instanceof Error ? err.message : "Devnet payout failed.", cardId, status: "failed" }, 502);
+        }
       }
 
       // === Auto-freeze Webhook Handler ===
