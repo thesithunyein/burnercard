@@ -131,7 +131,9 @@ export default {
         if (status.apiKeyConfigured) {
           const bal = await vibedFetch(env, "/api/v1/balance");
           if (bal.ok) {
-            status.balanceUsd = bal.data.balance_usd ?? bal.data.balanceUsd ?? null;
+            if (!(env.VIBED_API_KEY || "").trim().startsWith("vbd_live_")) {
+              status.balanceUsd = bal.data.balance_usd ?? bal.data.balanceUsd ?? null;
+            }
           } else {
             status.balanceCheckError = bal.data.error || `HTTP ${bal.status}`;
           }
