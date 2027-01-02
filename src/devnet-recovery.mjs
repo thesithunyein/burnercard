@@ -14,17 +14,39 @@ export const DEVNET_USDC_DECIMALS = 6;
 export const MAX_PAYOUT_USDC = 1.0;
 export const DAILY_CAP_USDC = 10.0;
 
-async function devnetRpc(method, params, rpcUrl = DEVNET_RPC) {
-  const res = await fetch(rpcUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
-  });
-  const data = await res.json();
-  if (data.error) {
-    throw new Error(data.error.message || `Solana RPC error in ${method}`);
+const FALLBACK_RPCS = [
+  "https://devnet.helius-rpc.com/?api-key=15319bf4-5b40-4958-ac8d-6313aa55eb92",
+  "https://solana-devnet.drpc.org",
+  "https://api.devnet.solana.com"
+];
+
+async function devnetRpc(method, params, rpcUrl = null) {
+  const urls = rpcUrl ? [rpcUrl, ...FALLBACK_RPCS] : FALLBACK_RPCS;
+  let lastErr = null;
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
+      });
+      const text = await res.text();
+      let data = null;
+      try { data = JSON.parse(text); } catch { lastErr = new Error(`Non-JSON from ${url}: ${text.slice(0, 80)}`); continue; }
+      if (data?.error) {
+        const msg = data.error.message || `Solana RPC error in ${method}`;
+        if (/blocked|forbidden|rate|limit|api key|unauthorized/i.test(msg)) {
+          lastErr = new Error(msg);
+          continue;
+        }
+        throw new Error(msg);
+      }
+      if (data && "result" in data) return data.result;
+    } catch (e) {
+      lastErr = e;
+    }
   }
-  return data.result;
+  throw lastErr || new Error(`All Solana devnet RPCs failed for ${method}`);
 }
 
 export function getTreasuryPublicKey(env) {
@@ -56,7 +78,7 @@ export async function verifySolanaSignature(recipientBase58, messageText, signat
 export async function sendDevnetUsdc(env, recipientBase58, amountUsdc) {
   const rawSecret = (env?.DEVNET_TREASURY_SECRET_KEY || "").trim();
   if (!rawSecret) throw new Error("DEVNET_TREASURY_SECRET_KEY is not configured.");
-  const rpcUrl = (env?.SOLANA_DEVNET_RPC_URL || DEVNET_RPC).trim();
+  const rpcUrl = (env?.SOLANA_DEVNET_RPC_URL || "").trim() || null;
   const treasury = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(rawSecret)));
   const mint = new PublicKey(DEVNET_USDC_MINT);
   const recipient = new PublicKey(recipientBase58);
