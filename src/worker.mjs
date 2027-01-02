@@ -576,6 +576,50 @@ export default {
         return json({ nonce, cardId, expiresAt });
       }
 
+
+      if (pathname === "/api/devnet/status") {
+        if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+        if (!(env.VIBED_API_KEY || "").trim().startsWith("vbd_test_")) {
+          return json({ error: "Devnet recovery demo is disabled outside vbd_test_ mode." }, 403);
+        }
+        const cardId = (url.searchParams.get("cardId") || "").trim();
+        if (!cardId) return json({ error: "cardId is required." }, 400);
+        const tok = getSessionToken(request);
+        const own = await d1CheckCardOwner(env, cardId, tok);
+        if (!own.allowed) return json({ error: own.reason || "Forbidden." }, 403);
+        const db = getD1(env);
+        const row = await db.prepare(
+          "SELECT card_id, status, tx_signature, explorer_url, amount_usdc, updated_at FROM devnet_recovery_events WHERE card_id = ? LIMIT 1"
+        ).bind(cardId).first();
+        if (!row) return json({ error: "No devnet payout found for this card." }, 404);
+        let status = row.status;
+        if (status === "pending" && row.tx_signature) {
+          const rpcUrl = (env.SOLANA_DEVNET_RPC_URL || "https://api.devnet.solana.com").trim();
+          const rpcRes = await fetch(rpcUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getSignatureStatuses", params: [[row.tx_signature], { searchTransactionHistory: true }] })
+          }).then((r) => r.json()).catch(() => null);
+          const st = rpcRes?.result?.value?.[0];
+          if (st?.err) {
+            status = "failed";
+            await db.prepare("UPDATE devnet_recovery_events SET status = 'failed', updated_at = ? WHERE card_id = ?").bind(new Date().toISOString(), cardId).run();
+          } else if (st?.confirmationStatus === "confirmed" || st?.confirmationStatus === "finalized") {
+            status = "confirmed";
+            await db.prepare("UPDATE devnet_recovery_events SET status = 'confirmed', updated_at = ? WHERE card_id = ?").bind(new Date().toISOString(), cardId).run();
+          }
+        }
+        return json({
+          cardId: row.card_id,
+          status,
+          pending: status === "pending",
+          payoutUsdc: row.amount_usdc,
+          signature: row.tx_signature || null,
+          explorerUrl: row.explorer_url || null,
+          updatedAt: row.updated_at
+        });
+      }
+
       if (pathname === "/api/devnet/recover") {
         if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
         if (!(env.VIBED_API_KEY || "").trim().startsWith("vbd_test_")) {
@@ -631,6 +675,13 @@ export default {
         if (Number(sessCnt?.cnt || 0) >= 2) {
           return json({ error: "Per-session daily devnet payout limit (2) reached." }, 429);
         }
+        const clientIp = (request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
+        const ipKey = `${dayPrefix}:${await sha256Hex(clientIp)}`;
+        await db.prepare("CREATE TABLE IF NOT EXISTS devnet_ip_limits (day_ip TEXT PRIMARY KEY, count INTEGER NOT NULL)").run();
+        const ipRow = await db.prepare("SELECT count FROM devnet_ip_limits WHERE day_ip = ? LIMIT 1").bind(ipKey).first();
+        if (Number(ipRow?.count || 0) >= 2) {
+          return json({ error: "Per-IP daily devnet payout limit (2) reached." }, 429);
+        }
         const sumRow = await db.prepare(
           "SELECT COALESCE(SUM(amount_usdc), 0) AS total FROM devnet_recovery_events WHERE created_at LIKE ? AND status IN ('reserved','pending','confirmed')"
         ).bind(`${dayPrefix}%`).first();
@@ -647,6 +698,7 @@ export default {
         } catch {
           return json({ error: "Devnet payout already reserved or completed for this card." }, 409);
         }
+        await db.prepare("INSERT INTO devnet_ip_limits (day_ip, count) VALUES (?, 1) ON CONFLICT(day_ip) DO UPDATE SET count = count + 1").bind(ipKey).run();
 
         try {
           let sentSig = null;

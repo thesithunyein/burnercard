@@ -205,15 +205,15 @@ html, body { max-width: 100%; overflow-x: clip; }
         <pre id="liveLog" class="mono">Live API response log will appear here...</pre>
       </div>
     
-      <div id="devnetProofCard" style="margin:24px 0;padding:20px;border:1px solid rgba(0,214,143,.32);border-radius:14px;background:rgba(15,23,42,.65)">
+      <div id="devnetProofCard" style="margin:24px 0;padding:20px;border:1px solid #a7f3d0;border-radius:14px;background:#ffffff;color:#0f172a">
         <h2 style="margin:0 0 6px;font-size:18px;letter-spacing:-0.01em">Solana Devnet Recovery Proof</h2>
         <p style="margin:0 0 12px;font-size:13.5px;line-height:1.5;opacity:.85">
           Capped devnet demo (max 1.00 USDC; sandbox card balance is not withdrawn). Mainnet recovery is not implemented.
         </p>
-        <div style="padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:10px;font-size:13px;margin-bottom:14px">
+        <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;font-size:13px;margin-bottom:14px;color:#0f172a">
           <div><strong>Proven on-chain tx (no wallet needed):</strong> card <span class="mono">card_test_online_7g1dflkmmc</span> ($15 invoice &rarr; $12 Credit Karma freeze &rarr; $1 declined &rarr; 1.00 USDC devnet payout)</div>
           <div style="margin-top:6px">
-            <a href="https://explorer.solana.com/tx/5UnchL5rx14L8qYR8sTR9Jef7CH3FXVvmjLciceuZGtWfQUFdEFAmBMjpU1rxnjZBqpHTtwNtbuSQbhbotJtNUBd?cluster=devnet" target="_blank" rel="noopener" style="color:#00d68f;text-decoration:underline;word-break:break-all">
+            <a href="https://explorer.solana.com/tx/5UnchL5rx14L8qYR8sTR9Jef7CH3FXVvmjLciceuZGtWfQUFdEFAmBMjpU1rxnjZBqpHTtwNtbuSQbhbotJtNUBd?cluster=devnet" target="_blank" rel="noopener" style="color:#047857;text-decoration:underline;word-break:break-all">
               5UnchL5r...tNUBd (Solana Explorer Devnet)
             </a>
           </div>
@@ -224,7 +224,7 @@ html, body { max-width: 100%; overflow-x: clip; }
           </button>
           <span style="font-size:12px;opacity:.75">Stops on first failure. Requires Phantom only for the final payout step.</span>
         </div>
-        <pre id="fullChainLog" class="mono" style="display:none;margin:12px 0 0;padding:12px;border-radius:10px;background:rgba(0,0,0,.45);font-size:12px;white-space:pre-wrap;word-break:break-word"></pre>
+        <pre id="fullChainLog" class="mono" style="display:none;margin:12px 0 0;padding:12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;color:#0f172a;font-size:12px;white-space:pre-wrap;word-break:break-word"></pre>
         <div id="fullChainLink" style="margin-top:10px;font-size:13px"></div>
       </div>
 
@@ -422,7 +422,7 @@ html, body { max-width: 100%; overflow-x: clip; }
           if (!tx1.ok || (tx1.data.status && tx1.data.status !== "success" && tx1.data.status !== "approved")) {
             throw new Error(`Purchase 1 failed (${tx1.status}): ${tx1.data.error || tx1.data.status || ""}`);
           }
-          add(`    OK approved (balance: $${tx1.data.balance_usd ?? tx1.data.remaining_usd ?? "updated"})`);
+          const b1 = tx1.data.balance_usd ?? tx1.data.remaining_usd; add(b1 != null && Number.isFinite(Number(b1)) ? `    OK approved (balance: $${Number(b1).toFixed(2)})` : "    OK approved");
 
           add("4/6 Waiting for webhook freeze & testing $1.00 decline...");
           await new Promise((r) => setTimeout(r, 1500));
@@ -451,12 +451,14 @@ html, body { max-width: 100%; overflow-x: clip; }
           add("6/6 Submitting capped devnet USDC payout...");
           const rec = await post("/api/devnet/recover", { cardId, recipient, nonce: nRes.data.nonce, signature });
           if (!rec.ok || !rec.data.ok) throw new Error(`Recovery failed (${rec.status}): ${rec.data.error || ""}`);
-          add(`    OK sent ${rec.data.payoutUsdc} USDC (devnet) | tx ${rec.data.signature}`);
+          const isPend = Boolean(rec.data.pending || rec.data.status === "pending");
+          const label = isPend ? "Sent, awaiting confirmation" : "Confirmed";
+          add(`    ${isPend ? "PENDING" : "OK"} ${label}: ${rec.data.payoutUsdc} USDC (devnet) | tx ${rec.data.signature}`);
           const url = (rec.data.explorerUrl && rec.data.explorerUrl.startsWith("https://explorer.solana.com/tx/")) ? rec.data.explorerUrl : "";
           const disc = vcEsc(rec.data.disclosure || "devnet demo; sandbox card balance is not withdrawn");
           lnk.innerHTML = url
-            ? `<strong>Confirmed:</strong> <a href="${vcEsc(url)}" target="_blank" rel="noopener" style="color:#00d68f;text-decoration:underline">View on Solana Explorer (Devnet)</a> <span style="opacity:.75">(${disc})</span>`
-            : `<strong>Confirmed:</strong> ${vcEsc(rec.data.signature)} (${disc})`;
+            ? `<strong>${label}:</strong> <a href="${vcEsc(url)}" target="_blank" rel="noopener" style="color:#047857;text-decoration:underline">View on Solana Explorer (Devnet)</a> <span style="opacity:.75">(${disc})</span>`
+            : `<strong>${label}:</strong> ${vcEsc(rec.data.signature)} (${disc})`;
         } catch (err) {
           add(`STOPPED: ${err.message || String(err)}`);
         } finally {
