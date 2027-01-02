@@ -18,7 +18,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Solana-USDC-162A22?style=flat-square" alt="Solana USDC" />
   <img src="https://img.shields.io/badge/Runtime-Cloudflare_Workers-F38020?style=flat-square" alt="Cloudflare Workers" />
-  <img src="https://img.shields.io/badge/Tests-30%2F30_passing-34D399?style=flat-square" alt="36/36 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-36%2F36_passing-34D399?style=flat-square" alt="36/36 Tests Passing" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
 </p>
 
@@ -237,7 +237,7 @@ Requires **Node.js 20+**. Zero external npm dependencies are required to run or 
 
 ```bash
 npm install
-# Run all 30 unit tests (9 core + 21 worker/payments/webhook)
+# Run all 36 unit tests (9 core + 27 worker/payments/webhook)
 npm test
 
 # Start local dev server
