@@ -225,7 +225,7 @@ function makeFakeD1() {
         async all() { return { results: rows.slice().reverse() }; },
         async run() {
           if (sql.includes("webhook_events_log")) rows.push({ k: a[0], p: a[13] });
-          if (sql.includes("card_owners")) owners.set(a[0], a[1]);
+          if (sql.includes("INSERT OR IGNORE INTO card_owners")) { if (!owners.has(a[0])) owners.set(a[0], a[1]); } else if (sql.includes("INSERT OR REPLACE INTO card_owners")) owners.set(a[0], a[1]);
           return { success: true };
         }
       }; } };
@@ -299,5 +299,34 @@ test("records owner for card created via USDC invoice payment", async () => {
     const p2 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/payments/pay_inv_1", { method: "GET" }), env);
     assert.equal(p2.status, 200);
     assert.equal(db.owners.has("card_from_pay_1"), true);
+  } finally { globalThis.fetch = orig; }
+});
+
+test("blocks top-up invoice takeover naming another session's card", async () => {
+  const db = makeFakeD1();
+  const env = { ...makeEnv("vbd_test_mock"), burnercard_db: db };
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (u) => new Response(JSON.stringify(String(u).endsWith("/api/v1/cards") ? { card: { id: "card_A_safe" } } : { id: "pay_evil", card_id: "card_A_safe" }), { status: 201 });
+  try {
+    await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessA" }, body: JSON.stringify({ type: "online" }) }), env);
+    const atk = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/payments", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessB" }, body: JSON.stringify({ type: "topup", card_id: "card_A_safe", amount_usd: 5 }) }), env);
+    assert.equal(atk.status, 403);
+  } finally { globalThis.fetch = orig; }
+});
+
+test("blocks stranger on sandbox payment simulate and sandbox transactions", async () => {
+  const db = makeFakeD1();
+  const env = { ...makeEnv("vbd_test_mock"), burnercard_db: db };
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (u) => new Response(JSON.stringify(String(u).endsWith("/api/v1/cards") ? { card: { id: "card_sb_A" } } : { id: "pay_sb_A", status: "waiting" }), { status: 201 });
+  try {
+    await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessA" }, body: JSON.stringify({ type: "online" }) }), env);
+    await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/payments", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessA" }, body: JSON.stringify({ type: "card", amount_usd: 15 }) }), env);
+
+    const txAtk = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/sandbox/cards/card_sb_A/transactions", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessB" }, body: JSON.stringify({ amount_usd: 5, merchant: "<img src=x>" }) }), env);
+    assert.equal(txAtk.status, 403);
+
+    const payAtk = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/sandbox/payments/pay_sb_A/pay", { method: "POST", headers: { "x-burnercard-session": "sessB" }, body: "{}" }), env);
+    assert.equal(payAtk.status, 403);
   } finally { globalThis.fetch = orig; }
 });

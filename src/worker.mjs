@@ -23,7 +23,7 @@ async function d1SetCardOwner(env, cardId, sessionToken) {
   if (!db || !cardId || !sessionToken) return;
   try {
     await db.prepare(
-      "INSERT OR REPLACE INTO card_owners (card_id, owner_session_hash, created_at) VALUES (?, ?, ?)"
+      "INSERT OR IGNORE INTO card_owners (card_id, owner_session_hash, created_at) VALUES (?, ?, ?)"
     ).bind(cardId, await sha256Hex(sessionToken), new Date().toISOString()).run();
   } catch {}
 }
@@ -401,6 +401,12 @@ export default {
           if (payType === "topup") {
             if (!body.card_id) return json({ error: "card_id is required for topup payment." }, 400);
             payload.card_id = String(body.card_id).trim();
+            const tpAdminTok = (env.BURNERCARD_ADMIN_TOKEN || "").trim();
+            const tpIsAdm = tpAdminTok && (request.headers.get("authorization") || "") === `Bearer ${tpAdminTok}`;
+            if (!tpIsAdm) {
+              const tpOwn = await d1CheckCardOwner(env, payload.card_id, getSessionToken(request));
+              if (!tpOwn.allowed) return json({ error: tpOwn.reason || "Forbidden." }, 403);
+            }
           } else {
             payload.card_type = body.card_type || "online";
             if (body.name) payload.name = String(body.name).slice(0, 50);
@@ -438,7 +444,7 @@ export default {
             try {
               const pRow = await db.prepare("SELECT owner_session_hash FROM card_owners WHERE card_id = ? LIMIT 1").bind(`pay:${paymentId}`).first();
               if (pRow?.owner_session_hash) {
-                await db.prepare("INSERT OR REPLACE INTO card_owners (card_id, owner_session_hash, created_at) VALUES (?, ?, ?)")
+                await db.prepare("INSERT OR IGNORE INTO card_owners (card_id, owner_session_hash, created_at) VALUES (?, ?, ?)")
                   .bind(r.data.card_id, pRow.owner_session_hash, new Date().toISOString()).run();
               }
             } catch {}
@@ -456,6 +462,12 @@ export default {
           return json({ error: "Sandbox payment simulation is disabled outside vbd_test_ mode." }, 403);
         }
         const paymentId = decodeURIComponent(sbPayMatch[1]);
+        const spAdminTok = (env.BURNERCARD_ADMIN_TOKEN || "").trim();
+        const spIsAdm = spAdminTok && (request.headers.get("authorization") || "") === `Bearer ${spAdminTok}`;
+        if (!spIsAdm) {
+          const spOwn = await d1CheckCardOwner(env, `pay:${paymentId}`, getSessionToken(request));
+          if (!spOwn.allowed) return json({ error: spOwn.reason || "Forbidden." }, 403);
+        }
         const r = await vibedFetch(env, `/api/v1/sandbox/payments/${encodeURIComponent(paymentId)}/pay`, {
           method: "POST",
           body: "{}"
@@ -471,6 +483,12 @@ export default {
           return json({ error: "Sandbox transaction simulation is disabled outside vbd_test_ mode." }, 403);
         }
         const cardId = decodeURIComponent(sbTxMatch[1]);
+        const stAdminTok = (env.BURNERCARD_ADMIN_TOKEN || "").trim();
+        const stIsAdm = stAdminTok && (request.headers.get("authorization") || "") === `Bearer ${stAdminTok}`;
+        if (!stIsAdm) {
+          const stOwn = await d1CheckCardOwner(env, cardId, getSessionToken(request));
+          if (!stOwn.allowed) return json({ error: stOwn.reason || "Forbidden." }, 403);
+        }
         const body = await request.json().catch(() => ({}));
         const amountUsd = Number(body.amount_usd ?? body.amount ?? 12.5);
         const merchant = String(body.merchant || "TEST MERCHANT").slice(0, 60);
