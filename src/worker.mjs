@@ -5,6 +5,53 @@
 // Bounded in-memory idempotency + sanitized recent webhook log (per Worker isolate)
 const processedWebhookIds = new Set();
 const recentWebhookEvents = [];
+function getD1(env) {
+  return env?.DB || env?.burnercard_db || null;
+}
+
+async function d1IsProcessed(env, dedupeKey) {
+  const db = getD1(env);
+  if (!db || !dedupeKey) return false;
+  try {
+    const row = await db.prepare(
+      "SELECT 1 FROM webhook_events_log WHERE dedupe_key = ? AND processed = 1 LIMIT 1"
+    ).bind(dedupeKey).first();
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
+
+async function d1RecordWebhook(env, dedupeKey, entry, processed) {
+  const db = getD1(env);
+  if (!db) return;
+  try {
+    await db.prepare(
+      `INSERT INTO webhook_events_log
+       (dedupe_key, event_id, event_type, source, livemode, card_id, payment_id, amount_usd, tx_status, tx_type, description, action, freeze_http_status, processed, processed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      dedupeKey || null,
+      entry.eventId || null,
+      entry.type || "unknown",
+      entry.source || null,
+      entry.livemode ? 1 : 0,
+      entry.cardId || null,
+      entry.paymentId || null,
+      entry.amountUsd ?? null,
+      entry.txStatus || null,
+      entry.txType || null,
+      entry.description || null,
+      entry.action || null,
+      entry.freezeHttpStatus ?? null,
+      processed ? 1 : 0,
+      entry.processedAt || new Date().toISOString()
+    ).run();
+  } catch {
+    // Non-fatal: keep webhook handler resilient
+  }
+}
+
 function recordWebhookEvent(entry) {
   recentWebhookEvents.unshift(entry);
   if (recentWebhookEvents.length > 50) recentWebhookEvents.length = 50;
@@ -353,7 +400,17 @@ export default {
       // Read-only sanitized recent webhook log (for judge verification)
       if (pathname === "/api/webhooks/recent") {
         if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-        return json({ ok: true, count: recentWebhookEvents.length, events: recentWebhookEvents });
+        const db = getD1(env);
+        if (db) {
+          try {
+            const res = await db.prepare(
+              "SELECT event_id AS eventId, event_type AS type, source, livemode, card_id AS cardId, payment_id AS paymentId, amount_usd AS amountUsd, tx_status AS txStatus, tx_type AS txType, description, action, freeze_http_status AS freezeHttpStatus, processed, processed_at AS processedAt FROM webhook_events_log ORDER BY id DESC LIMIT 50"
+            ).all();
+            const rows = (res.results || []).map((r) => ({ ...r, livemode: Boolean(r.livemode), processed: Boolean(r.processed) }));
+            return json({ ok: true, persistence: "d1", count: rows.length, events: rows });
+          } catch {}
+        }
+        return json({ ok: true, persistence: "memory", count: recentWebhookEvents.length, events: recentWebhookEvents });
       }
 
       // === Auto-freeze Webhook Handler ===
@@ -383,7 +440,7 @@ export default {
         const isNonPurchaseTx = txObj.is_credit === true || nonPurchaseTypes.includes(txType) || txDir === "credit";
 
         const dedupeKey = eventId ? `${eventId}:${eventType}` : null;
-        if (dedupeKey && processedWebhookIds.has(dedupeKey)) {
+        if (dedupeKey && (processedWebhookIds.has(dedupeKey) || await d1IsProcessed(env, dedupeKey))) {
           return json({
             ok: true,
             duplicate: true,
@@ -450,6 +507,21 @@ export default {
           freezeHttpStatus: freezeResult ? freezeResult.status : null,
           processedAt: summary.processedAt
         });
+        await d1RecordWebhook(env, dedupeKey, {
+          eventId,
+          type: eventType,
+          source: summary.source,
+          livemode: summary.livemode,
+          cardId,
+          paymentId,
+          amountUsd,
+          txStatus: summary.txStatus,
+          txType: txType || null,
+          description: txDesc ? txDesc.slice(0, 60) : null,
+          action: summary.action,
+          freezeHttpStatus: freezeResult ? freezeResult.status : null,
+          processedAt: summary.processedAt
+        }, !freezeFailed);
         if (freezeFailed) {
           return json({ ...summary, ok: false, retryable: true, error: "Freeze call failed; event not marked processed." }, 502);
         }

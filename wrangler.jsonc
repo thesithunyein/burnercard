@@ -1,14 +1,26 @@
-﻿{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "burnercard",
-  "main": "src/worker.mjs",
-  "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": "./web",
-    "binding": "ASSETS"
-  },
-  "routes": [
-    { "pattern": "burnercard.sithunyein.com", "custom_domain": true }
-  ]
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "burnercard",
+	"main": "src/worker.mjs",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"assets": {
+		"directory": "./web",
+		"binding": "ASSETS"
+	},
+	"routes": [
+		{
+			"pattern": "burnercard.sithunyein.com",
+			"custom_domain": true
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "burnercard_db",
+			"database_name": "burnercard-db",
+			"database_id": "0db0f22c-7e65-471c-9a21-110bf46d74a6"
+		}
+	]
 }
