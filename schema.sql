@@ -84,3 +84,9 @@ CREATE TABLE IF NOT EXISTS webhook_events_log (
   processed_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_wel_dedupe ON webhook_events_log (dedupe_key, processed);
+
+CREATE TABLE IF NOT EXISTS card_owners (
+  card_id TEXT PRIMARY KEY,
+  owner_session_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);

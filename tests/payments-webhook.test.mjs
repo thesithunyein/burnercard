@@ -210,3 +210,48 @@ test("blocks anonymous GET /api/webhooks/recent in live mode (vbd_live_)", async
   );
   assert.equal(res.status, 403);
 });
+
+function makeFakeD1() {
+  const rows = []; const owners = new Map();
+  return {
+    rows, owners,
+    prepare(sql) {
+      return { bind(...a) { return {
+        async first() {
+          if (sql.includes("webhook_events_log")) return rows.find((r) => r.k === a[0] && r.p === 1) ? { ok: 1 } : null;
+          if (sql.includes("card_owners")) return owners.has(a[0]) ? { owner_session_hash: owners.get(a[0]) } : null;
+          return null;
+        },
+        async all() { return { results: rows.slice().reverse() }; },
+        async run() {
+          if (sql.includes("webhook_events_log")) rows.push({ k: a[0], p: a[13] });
+          if (sql.includes("card_owners")) owners.set(a[0], a[1]);
+          return { success: true };
+        }
+      }; } };
+    }
+  };
+}
+test("fake D1 deduplicates webhook event across simulated restart", async () => {
+  const db = makeFakeD1();
+  const env = { ...makeEnv("vbd_test_mock"), burnercard_db: db };
+  let n = 0; const orig = globalThis.fetch;
+  globalThis.fetch = async () => { n++; return new Response(JSON.stringify({ status: "frozen" }), { status: 200 }); };
+  try {
+    const p = { id: "evt_d1_r1", type: "card.transaction", data: { card_id: "c_d1", is_credit: false, status: "success", amount_usd: -8, merchant: "Cafe" } };
+    assert.equal((await worker.fetch(makeWebhookReq(p), env)).status, 200);
+    assert.equal((await (await worker.fetch(makeWebhookReq(p), env)).json()).duplicate, true);
+    assert.equal(n, 1);
+  } finally { globalThis.fetch = orig; }
+});
+test("card ownership blocks different session from unfreezing another session's card", async () => {
+  const db = makeFakeD1();
+  const env = { ...makeEnv("vbd_test_mock"), burnercard_db: db };
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (u) => new Response(JSON.stringify(String(u).endsWith("/api/v1/cards") ? { id: "card_own1" } : { status: "active" }), { status: String(u).endsWith("/api/v1/cards") ? 201 : 200 });
+  try {
+    assert.equal((await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards", { method: "POST", headers: { "Content-Type": "application/json", "x-burnercard-session": "sessA" }, body: JSON.stringify({ type: "online" }) }), env)).status, 201);
+    assert.equal((await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards/card_own1/unfreeze", { method: "POST", headers: { "x-burnercard-session": "sessB" }, body: "{}" }), env)).status, 403);
+    assert.equal((await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/cards/card_own1/unfreeze", { method: "POST", headers: { "x-burnercard-session": "sessA" }, body: "{}" }), env)).status, 200);
+  } finally { globalThis.fetch = orig; }
+});

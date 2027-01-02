@@ -5,6 +5,45 @@
 // Bounded in-memory idempotency + sanitized recent webhook log (per Worker isolate)
 const processedWebhookIds = new Set();
 const recentWebhookEvents = [];
+function getSessionToken(request) {
+  const hdr = (request.headers.get("x-burnercard-session") || "").trim();
+  if (hdr) return hdr;
+  const cookie = request.headers.get("cookie") || "";
+  const m = cookie.match(/(?:^|;\s*)bc_session=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+function sha256Hex(str) {
+  return crypto.createHash("sha256").update(str).digest("hex");
+}
+
+async function d1SetCardOwner(env, cardId, sessionToken) {
+  const db = getD1(env);
+  if (!db || !cardId || !sessionToken) return;
+  try {
+    await db.prepare(
+      "INSERT OR REPLACE INTO card_owners (card_id, owner_session_hash, created_at) VALUES (?, ?, ?)"
+    ).bind(cardId, sha256Hex(sessionToken), new Date().toISOString()).run();
+  } catch {}
+}
+
+async function d1CheckCardOwner(env, cardId, sessionToken) {
+  const db = getD1(env);
+  if (!db || !cardId) return { allowed: true };
+  try {
+    const row = await db.prepare(
+      "SELECT owner_session_hash FROM card_owners WHERE card_id = ? LIMIT 1"
+    ).bind(cardId).first();
+    if (!row) return { allowed: true };
+    if (!sessionToken || sha256Hex(sessionToken) !== row.owner_session_hash) {
+      return { allowed: false };
+    }
+    return { allowed: true };
+  } catch {
+    return { allowed: true };
+  }
+}
+
 function getD1(env) {
   return env?.DB || env?.burnercard_db || null;
 }
@@ -204,7 +243,16 @@ export default {
       if (pathname === "/api/vibed/cards") {
         if (request.method === "GET") {
           const r = await vibedFetch(env, "/api/v1/cards");
-          return json(r.data, r.status);
+          const newCardId = r.data?.id || r.data?.card_id || null;
+          let tok = getSessionToken(request);
+          const createdSession = !tok;
+          if (!tok) tok = crypto.randomUUID();
+          if (r.ok && newCardId) await d1SetCardOwner(env, newCardId, tok);
+          const resp = json(r.data, r.status);
+          if (createdSession) {
+            resp.headers.append("Set-Cookie", `bc_session=${encodeURIComponent(tok)}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=2592000`);
+          }
+          return resp;
         }
         if (request.method === "POST") {
           if (!checkIssueRateLimit(request, 8)) {
