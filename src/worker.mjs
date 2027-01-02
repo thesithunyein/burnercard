@@ -13,8 +13,9 @@ function getSessionToken(request) {
   return m ? decodeURIComponent(m[1]) : "";
 }
 
-function sha256Hex(str) {
-  return crypto.createHash("sha256").update(str).digest("hex");
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(str)));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 async function d1SetCardOwner(env, cardId, sessionToken) {
@@ -23,7 +24,7 @@ async function d1SetCardOwner(env, cardId, sessionToken) {
   try {
     await db.prepare(
       "INSERT OR REPLACE INTO card_owners (card_id, owner_session_hash, created_at) VALUES (?, ?, ?)"
-    ).bind(cardId, sha256Hex(sessionToken), new Date().toISOString()).run();
+    ).bind(cardId, await sha256Hex(sessionToken), new Date().toISOString()).run();
   } catch {}
 }
 
@@ -35,7 +36,7 @@ async function d1CheckCardOwner(env, cardId, sessionToken) {
       "SELECT owner_session_hash FROM card_owners WHERE card_id = ? LIMIT 1"
     ).bind(cardId).first();
     if (!row) return { allowed: true };
-    if (!sessionToken || sha256Hex(sessionToken) !== row.owner_session_hash) {
+    if (!sessionToken || (await sha256Hex(sessionToken)) !== row.owner_session_hash) {
       return { allowed: false };
     }
     return { allowed: true };
