@@ -204,6 +204,30 @@ html, body { max-width: 100%; overflow-x: clip; }
 
         <pre id="liveLog" class="mono">Live API response log will appear here...</pre>
       </div>
+    
+      <div id="devnetProofCard" style="margin:24px 0;padding:20px;border:1px solid rgba(0,214,143,.32);border-radius:14px;background:rgba(15,23,42,.65)">
+        <h2 style="margin:0 0 6px;font-size:18px;letter-spacing:-0.01em">Solana Devnet Recovery Proof</h2>
+        <p style="margin:0 0 12px;font-size:13.5px;line-height:1.5;opacity:.85">
+          Capped devnet demo (max 1.00 USDC; sandbox card balance is not withdrawn). Mainnet recovery is not implemented.
+        </p>
+        <div style="padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:10px;font-size:13px;margin-bottom:14px">
+          <div><strong>Proven on-chain tx (no wallet needed):</strong> card <span class="mono">card_test_online_7g1dflkmmc</span> ($15 invoice &rarr; $12 Credit Karma freeze &rarr; $1 declined &rarr; 1.00 USDC devnet payout)</div>
+          <div style="margin-top:6px">
+            <a href="https://explorer.solana.com/tx/5UnchL5rx14L8qYR8sTR9Jef7CH3FXVvmjLciceuZGtWfQUFdEFAmBMjpU1rxnjZBqpHTtwNtbuSQbhbotJtNUBd?cluster=devnet" target="_blank" rel="noopener" style="color:#00d68f;text-decoration:underline;word-break:break-all">
+              5UnchL5r...tNUBd (Solana Explorer Devnet)
+            </a>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button id="runFullChainBtn" class="btn btn-accent" type="button" onclick="runFullChainWithDevnet()">
+            Run full chain + devnet USDC payout
+          </button>
+          <span style="font-size:12px;opacity:.75">Stops on first failure. Requires Phantom only for the final payout step.</span>
+        </div>
+        <pre id="fullChainLog" class="mono" style="display:none;margin:12px 0 0;padding:12px;border-radius:10px;background:rgba(0,0,0,.45);font-size:12px;white-space:pre-wrap;word-break:break-word"></pre>
+        <div id="fullChainLink" style="margin-top:10px;font-size:13px"></div>
+      </div>
+
     </main>
 
     <script>
@@ -341,6 +365,103 @@ html, body { max-width: 100%; overflow-x: clip; }
           note.innerHTML = `<strong>Live check complete:</strong> <span class="mono">card_test_online_pumsyr1bp2</span> is currently <span class="mono">${st}</span> on Vibed servers.`;
         } catch (e) {
           log.textContent = "Unable to fetch card: " + String(e);
+        }
+      }
+
+
+      function vcEsc(v) {
+        return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+      }
+      function vcBase58(bytes) {
+        const A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+        if (!bytes || !bytes.length) return "";
+        const d = [0];
+        for (let i = 0; i < bytes.length; i++) {
+          let c = bytes[i];
+          for (let j = 0; j < d.length; j++) { c += d[j] << 8; d[j] = c % 58; c = (c / 58) | 0; }
+          while (c > 0) { d.push(c % 58); c = (c / 58) | 0; }
+        }
+        let o = "";
+        for (let i = 0; i < bytes.length && bytes[i] === 0; i++) o += "1";
+        for (let i = d.length - 1; i >= 0; i--) o += A[d[i]];
+        return o;
+      }
+      async function runFullChainWithDevnet() {
+        const btn = document.getElementById("runFullChainBtn");
+        const log = document.getElementById("fullChainLog");
+        const lnk = document.getElementById("fullChainLink");
+        const lines = [];
+        const add = (t) => { lines.push(t); log.textContent = lines.join("\n"); };
+        log.style.display = "block";
+        lnk.innerHTML = "";
+        btn.disabled = true;
+        const orig = btn.textContent;
+        btn.textContent = "Running...";
+        const post = async (url, body) => {
+          const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+          return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+        };
+        try {
+          add("1/6 Creating $15.00 USDC-on-Solana invoice...");
+          const inv = await post("/api/vibed/payments", { type: "card", card_type: "online", amount_usd: 15 });
+          if (!inv.ok || !inv.data.id) throw new Error(`Invoice failed (${inv.status}): ${inv.data.error || "no id"}`);
+          const payId = inv.data.id;
+          add(`    OK invoice ${payId} (${inv.data.pay_amount} ${inv.data.pay_currency} on ${inv.data.pay_network})`);
+
+          add("2/6 Simulating sandbox payment & binding card ownership...");
+          const paid = await post(`/api/vibed/sandbox/payments/${encodeURIComponent(payId)}/pay`, {});
+          if (!paid.ok) throw new Error(`Payment simulate failed (${paid.status}): ${paid.data.error || ""}`);
+          const pr = await fetch(`/api/vibed/payments/${encodeURIComponent(payId)}`, { cache: "no-store" });
+          const pd = await pr.json().catch(() => ({}));
+          const cardId = pd.card_id || pd.cardId || paid.data.card_id;
+          if (!cardId) throw new Error("Card ID not returned after payment");
+          add(`    OK card ${cardId}`);
+
+          add("3/6 Simulating $12.00 purchase (Credit Karma)...");
+          const tx1 = await post(`/api/vibed/sandbox/cards/${encodeURIComponent(cardId)}/transactions`, { amount_usd: 12, merchant: "Credit Karma" });
+          if (!tx1.ok || (tx1.data.status && tx1.data.status !== "success" && tx1.data.status !== "approved")) {
+            throw new Error(`Purchase 1 failed (${tx1.status}): ${tx1.data.error || tx1.data.status || ""}`);
+          }
+          add(`    OK approved (balance: $${tx1.data.balance_usd ?? tx1.data.remaining_usd ?? "updated"})`);
+
+          add("4/6 Waiting for webhook freeze & testing $1.00 decline...");
+          await new Promise((r) => setTimeout(r, 1500));
+          const tx2 = await post(`/api/vibed/sandbox/cards/${encodeURIComponent(cardId)}/transactions`, { amount_usd: 1, merchant: "Second Charge" });
+          const tx2Status = String(tx2.data.status || tx2.data.result || "").toLowerCase();
+          if (tx2Status !== "declined" && !String(tx2.data.decline_reason || tx2.data.reason || tx2.data.message || "").toLowerCase().includes("frozen")) {
+            throw new Error(`Expected declined/frozen on 2nd charge, got ${tx2.status}: ${JSON.stringify(tx2.data)}`);
+          }
+          add(`    OK declined (${tx2.data.decline_reason || tx2.data.reason || "Card frozen"})`);
+
+          add("5/6 Connecting Phantom & signing devnet recovery nonce...");
+          const provider = (window.solana && window.solana.isPhantom) ? window.solana : (window.phantom && window.phantom.solana);
+          if (!provider) {
+            add("    Stopped: Phantom not detected. Card is frozen and verified above; see proven on-chain tx link.");
+            return;
+          }
+          const resp = await provider.connect();
+          const recipient = resp.publicKey.toString();
+          const nRes = await post("/api/devnet/nonce", { cardId, recipient });
+          if (!nRes.ok || !nRes.data.nonce) throw new Error(`Nonce failed (${nRes.status}): ${nRes.data.error || ""}`);
+          const msg = `BurnerCard devnet recovery\ncard:${cardId}\nrecipient:${recipient}\nnonce:${nRes.data.nonce}`;
+          const signed = await provider.signMessage(new TextEncoder().encode(msg), "utf8");
+          const signature = vcBase58(signed.signature ? signed.signature : signed);
+          add(`    OK signed by ${recipient.slice(0,8)}...`);
+
+          add("6/6 Submitting capped devnet USDC payout...");
+          const rec = await post("/api/devnet/recover", { cardId, recipient, nonce: nRes.data.nonce, signature });
+          if (!rec.ok || !rec.data.ok) throw new Error(`Recovery failed (${rec.status}): ${rec.data.error || ""}`);
+          add(`    OK sent ${rec.data.payoutUsdc} USDC (devnet) | tx ${rec.data.signature}`);
+          const url = (rec.data.explorerUrl && rec.data.explorerUrl.startsWith("https://explorer.solana.com/tx/")) ? rec.data.explorerUrl : "";
+          const disc = vcEsc(rec.data.disclosure || "devnet demo; sandbox card balance is not withdrawn");
+          lnk.innerHTML = url
+            ? `<strong>Confirmed:</strong> <a href="${vcEsc(url)}" target="_blank" rel="noopener" style="color:#00d68f;text-decoration:underline">View on Solana Explorer (Devnet)</a> <span style="opacity:.75">(${disc})</span>`
+            : `<strong>Confirmed:</strong> ${vcEsc(rec.data.signature)} (${disc})`;
+        } catch (err) {
+          add(`STOPPED: ${err.message || String(err)}`);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = orig;
         }
       }
 
