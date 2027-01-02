@@ -1,65 +1,171 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { verifyWebhookSignature } from "../src/core.mjs";
+import worker from "../src/worker.mjs";
 
-const SECRET = "whsec_test_secret_12345";
-function sign(raw) {
-  return crypto.createHmac("sha256", SECRET).update(raw).digest("hex");
+const SECRET = "whsec_test_audit_secret";
+
+function sign(raw, secret = SECRET) {
+  return crypto.createHmac("sha256", secret).update(raw).digest("hex");
 }
 
-test("valid payment.completed HMAC signature passes", () => {
-  const raw = JSON.stringify({
-    id: "evt_pay_1",
-    type: "payment.completed",
-    livemode: false,
-    data: { payment: { id: "pay_1", status: "completed", card_id: "card_1", amount_usd: 15 } }
-  });
-  assert.equal(verifyWebhookSignature(raw, sign(raw), SECRET), true);
-});
-
-test("invalid HMAC signature is rejected", () => {
-  const raw = JSON.stringify({ id: "evt_bad", type: "payment.completed" });
-  assert.equal(verifyWebhookSignature(raw, "deadbeef", SECRET), false);
-});
-
-test("declined/failed/reversed/canceled card.transaction never freezes", () => {
-  const isFailedTx = (s) => ["declined", "failed", "reversed", "cancelled", "canceled"].includes(String(s || "").toLowerCase());
-  for (const st of ["declined", "failed", "reversed", "cancelled", "canceled"]) {
-    assert.equal(isFailedTx(st), true);
-  }
-  assert.equal(isFailedTx("approved"), false);
-  assert.equal(isFailedTx("success"), false);
-});
-
-test("duplicate event key is ignored once seen", () => {
-  const seen = new Set();
-  const mark = (k) => { if (seen.has(k)) return false; seen.add(k); return true; };
-  assert.equal(mark("evt_dup:payment.completed"), true);
-  assert.equal(mark("evt_dup:payment.completed"), false);
-});
-
-test("underpaid and expired payments are never labeled completed", () => {
-  const isComplete = (s) => s === "completed";
-  assert.equal(isComplete("underpaid"), false);
-  assert.equal(isComplete("expired"), false);
-  assert.equal(isComplete("failed"), false);
-  assert.equal(isComplete("waiting"), false);
-  assert.equal(isComplete("completed"), true);
-});
-
-test("topup minimum rejects values below $5 and normalizes amount", () => {
-  const normalize = (body) => {
-    const amt = Number(body.amount ?? body.amount_usd);
-    if (!Number.isFinite(amt) || amt < 5) return null;
-    return { amount: Number(amt.toFixed(2)) };
+function makeEnv(apiKey = "vbd_test_mock_key") {
+  return {
+    VIBED_API_KEY: apiKey,
+    VIBED_WEBHOOK_SECRET: SECRET,
+    ASSETS: { fetch: async () => new Response("ok", { status: 200 }) }
   };
-  assert.equal(normalize({ amount: 4.99 }), null);
-  assert.deepEqual(normalize({ amount_usd: 10 }), { amount: 10 });
-  assert.deepEqual(normalize({ amount: 25.5 }), { amount: 25.5 });
+}
+
+function makeWebhookReq(payload, sig = null) {
+  const raw = JSON.stringify(payload);
+  return new Request("https://burnercard.sithunyein.com/api/webhooks/vibed", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-vibed-event": payload.type || "card.transaction",
+      "x-vibed-signature": sig === null ? sign(raw) : sig
+    },
+    body: raw
+  });
+}
+
+test("rejects invalid webhook HMAC signature with 401", async () => {
+  const req = makeWebhookReq({ id: "evt_bad_sig", type: "card.transaction", data: { card_id: "card_1", status: "success", amount_usd: -5, merchant: "Shop" } }, "deadbeef");
+  const res = await worker.fetch(req, makeEnv());
+  assert.equal(res.status, 401);
 });
 
-test("tx_signature stays null when provider does not return one", () => {
-  const paymentResp = { id: "pay_abc", status: "completed", pay_currency: "USDC", pay_network: "solana" };
-  assert.equal(paymentResp.tx_signature || null, null);
+test("skips auto-freeze when is_credit is true (funding credit)", async () => {
+  let freezeCalled = false;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/freeze")) freezeCalled = true;
+    return new Response(JSON.stringify({ status: "frozen" }), { status: 200 });
+  };
+  try {
+    const req = makeWebhookReq({
+      id: "evt_credit_1",
+      type: "card.transaction",
+      data: { card_id: "card_credit", is_credit: true, status: "success", amount_usd: 15, merchant: "Top up" }
+    });
+    const res = await worker.fetch(req, makeEnv());
+    const data = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(data.action, "none");
+    assert.equal(freezeCalled, false);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("real merchants with credit/deposit/refund/funding/top-up words DO freeze", async () => {
+  const merchants = ["Credit Karma", "Depositphotos", "Refund Geeks", "Funding Circle", "Top Up Games"];
+  const frozenIds = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    frozenIds.push(String(url));
+    return new Response(JSON.stringify({ status: "frozen" }), { status: 200 });
+  };
+  try {
+    for (let i = 0; i < merchants.length; i++) {
+      const req = makeWebhookReq({
+        id: `evt_merch_${i}`,
+        type: "card.transaction",
+        data: { card_id: `card_m_${i}`, is_credit: false, status: "success", amount_usd: -9.99, merchant: merchants[i] }
+      });
+      const res = await worker.fetch(req, makeEnv());
+      const data = await res.json();
+      assert.equal(res.status, 200, merchants[i]);
+      assert.equal(data.action, "freeze_card", merchants[i]);
+    }
+    assert.equal(frozenIds.length, merchants.length);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("failed freeze returns 502 and is NOT marked duplicate so redelivery retries and succeeds", async () => {
+  let attempt = 0;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    attempt += 1;
+    if (attempt === 1) return new Response(JSON.stringify({ error: "bad gateway" }), { status: 502 });
+    return new Response(JSON.stringify({ status: "frozen" }), { status: 200 });
+  };
+  try {
+    const payload = {
+      id: "evt_retry_502",
+      type: "card.transaction",
+      data: { card_id: "card_retry", is_credit: false, status: "success", amount_usd: -12, merchant: "Acme" }
+    };
+    const r1 = await worker.fetch(makeWebhookReq(payload), makeEnv());
+    assert.equal(r1.status, 502);
+    const d1 = await r1.json();
+    assert.equal(d1.retryable, true);
+
+    const r2 = await worker.fetch(makeWebhookReq(payload), makeEnv());
+    assert.equal(r2.status, 200);
+    const d2 = await r2.json();
+    assert.equal(d2.duplicate, undefined);
+    assert.equal(d2.action, "freeze_card");
+    assert.equal(attempt, 2);
+
+    const r3 = await worker.fetch(makeWebhookReq(payload), makeEnv());
+    assert.equal(r3.status, 200);
+    const d3 = await r3.json();
+    assert.equal(d3.duplicate, true);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("declined/failed/reversed/canceled card.transaction never freezes", async () => {
+  let freezeCalled = false;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    freezeCalled = true;
+    return new Response(JSON.stringify({ status: "frozen" }), { status: 200 });
+  };
+  try {
+    for (const st of ["declined", "failed", "reversed", "cancelled", "canceled"]) {
+      const req = makeWebhookReq({
+        id: `evt_bad_${st}`,
+        type: "card.transaction",
+        data: { card_id: "card_bad", is_credit: false, status: st, amount_usd: -10, merchant: "Shop" }
+      });
+      const res = await worker.fetch(req, makeEnv());
+      const data = await res.json();
+      assert.equal(res.status, 200);
+      assert.equal(data.action, "none");
+    }
+    assert.equal(freezeCalled, false);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("blocks anonymous mutating requests in live mode (vbd_live_)", async () => {
+  const req = new Request("https://burnercard.sithunyein.com/api/vibed/cards/card_live_1/freeze", {
+    method: "POST",
+    body: "{}"
+  });
+  const res = await worker.fetch(req, makeEnv("vbd_live_real_key"));
+  assert.equal(res.status, 403);
+
+  const payReq = new Request("https://burnercard.sithunyein.com/api/vibed/payments", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type: "card", amount_usd: 15 })
+  });
+  const payRes = await worker.fetch(payReq, makeEnv("vbd_live_real_key"));
+  assert.equal(payRes.status, 403);
+});
+
+test("blocks sandbox simulation endpoints in live mode (vbd_live_)", async () => {
+  const env = makeEnv("vbd_live_real_key");
+  const r1 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/sandbox/payments/pay_1/pay", { method: "POST", body: "{}" }), env);
+  assert.equal(r1.status, 403);
+  const r2 = await worker.fetch(new Request("https://burnercard.sithunyein.com/api/vibed/sandbox/cards/card_1/transactions", { method: "POST", body: "{}" }), env);
+  assert.equal(r2.status, 403);
 });

@@ -88,6 +88,20 @@ async function vibedFetch(env, path, options = {}) {
   return { ok: res.ok, status: res.status, data };
 }
 
+function requireLiveMutationAuth(request, env) {
+  const apiKey = (env.VIBED_API_KEY || "").trim();
+  if (!apiKey.startsWith("vbd_live_")) return null;
+  const adminToken = (env.BURNERCARD_ADMIN_TOKEN || "").trim();
+  const auth = request.headers.get("authorization") || "";
+  if (!adminToken || auth !== `Bearer ${adminToken}`) {
+    return json(
+      { error: "Public mutations are disabled in live mode without an admin Bearer token." },
+      403
+    );
+  }
+  return null;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -217,6 +231,8 @@ export default {
           return json(r.data, r.status);
         }
         if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+        const liveGuard = requireLiveMutationAuth(request, env);
+        if (liveGuard) return liveGuard;
         const raw = await request.text();
         let outBody = raw || "{}";
         if (action === "topup") {
@@ -244,6 +260,8 @@ export default {
           return json(r.data, r.status);
         }
         if (request.method === "POST") {
+          const liveGuard = requireLiveMutationAuth(request, env);
+          if (liveGuard) return liveGuard;
           if (!checkIssueRateLimit(request, 12)) {
             return json({ error: "Rate limit reached. Try again later." }, 429);
           }
@@ -354,13 +372,10 @@ export default {
         const txDir = String(txObj.direction || "").toLowerCase();
         const isFailedTx = ["declined", "failed", "reversed", "cancelled", "canceled"].includes(txStatus);
         const nonPurchaseTypes = ["topup", "top-up", "top_up", "load", "credit", "refund", "deposit", "funding", "reversal"];
-        const isNonPurchaseTx = txObj.is_credit === true || nonPurchaseTypes.includes(txType) ||
-          txDir === "credit" ||
-          /\b(top[\s_-]?up|initial load|card load|funding|deposit|refund|credit|revers)/i.test(txDesc);
+        const isNonPurchaseTx = txObj.is_credit === true || nonPurchaseTypes.includes(txType) || txDir === "credit";
 
         const dedupeKey = eventId ? `${eventId}:${eventType}` : null;
-        const isFirstDelivery = markEventProcessed(dedupeKey);
-        if (!isFirstDelivery) {
+        if (dedupeKey && processedEventKeys.has(dedupeKey)) {
           return json({
             ok: true,
             duplicate: true,
@@ -387,6 +402,11 @@ export default {
             body: "{}"
           });
           freezeResult = { called: true, ok: fr.ok, status: fr.status, response: fr.data };
+        }
+
+        const freezeFailed = shouldFreeze && freezeResult && !freezeResult.ok;
+        if (!freezeFailed && dedupeKey) {
+          markEventProcessed(dedupeKey);
         }
 
         const summary = {
@@ -422,6 +442,9 @@ export default {
           freezeHttpStatus: freezeResult ? freezeResult.status : null,
           processedAt: summary.processedAt
         });
+        if (freezeFailed) {
+          return json({ ...summary, ok: false, retryable: true, error: "Freeze call failed; event not marked processed." }, 502);
+        }
         return json(summary);
       }
 
